@@ -1,26 +1,45 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --harfia-bg: #FAF9F6;
+  --harfia-surface: #FFFFFF;
+  --harfia-primary: #48B8A0;
+  --harfia-primary-dark: #359681;
+  --harfia-primary-soft: #E7F7F3;
+  --harfia-gold: #F5B041;
+  --harfia-gold-dark: #D48E1D;
+  --harfia-gold-soft: #FEF5E4;
+  --harfia-text: #1F3A36;
+  --harfia-muted: #5E7671;
+  --harfia-border: #E5E7E2;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-background: var(--harfia-bg);
+  --color-foreground: var(--harfia-text);
+  --font-sans: var(--font-jakarta);
+  --font-arabic: var(--font-amiri);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
+html,
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background-color: var(--harfia-bg);
+  color: var(--harfia-text);
+  font-family: var(--font-jakarta), system-ui, -apple-system, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.font-arabic {
+  font-family: var(--font-amiri), "Traditional Arabic", "Scheherazade New", serif;
+  line-height: 2.1;
+  direction: rtl;
+}
+
+/* Tombol 3D lembut ala Duolingo yang nyaman disentuh di HP maupun diklik di laptop */
+.btn-harfia {
+  transition: transform 120ms ease, box-shadow 120ms ease;
+}
+
+.btn-harfia:active {
+  transform: translateY(3px);
 }

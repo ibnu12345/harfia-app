@@ -1,0 +1,216 @@
+"use client";
+
+import React from "react";
+import Image from "next/image";
+import {
+  BookOpen,
+  BookMarked,
+  Gamepad2,
+  Shirt,
+  User,
+  Flame,
+  Heart,
+  Gem,
+  Target,
+} from "lucide-react";
+
+export type NavTab = "belajar" | "tahfidz" | "latihan" | "game" | "kostum" | "profil";
+
+interface AdaptiveShellProps {
+  activeTab: NavTab;
+  onSelectTab: (tab: NavTab) => void;
+  xp?: number;
+  streak?: number;
+  hearts?: number;
+  gems?: number;
+  league?: string;
+  displayName?: string;
+  isGuest?: boolean;
+  onOpenAuth?: () => void;
+  rightPanel?: React.ReactNode;
+  children: React.ReactNode;
+}
+
+const NAV_ITEMS: { id: NavTab; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
+  { id: "belajar", label: "Belajar", icon: BookOpen },
+  { id: "tahfidz", label: "Tahfidz", icon: BookMarked },
+  { id: "latihan", label: "Latihan", icon: Target },
+  { id: "game", label: "Mini Game", icon: Gamepad2 },
+  { id: "kostum", label: "Kostum Ba", icon: Shirt },
+  { id: "profil", label: "Profil", icon: User },
+];
+
+/**
+ * Tata letak adaptif ala Duolingo:
+ * - Mobile (< md): Layar vertikal penuh + Top Bar ringkas + Bottom Navigation Bar ramah jempol.
+ * - Tablet & Desktop (>= md / lg): Left Sidebar Navigation + Area Belajar di tengah + Panel Progres/Streak/Liga di kanan.
+ */
+export function AdaptiveShell({
+  activeTab,
+  onSelectTab,
+  xp = 20,
+  streak = 1,
+  hearts = 5,
+  gems = 50,
+  league = "Liga Awan",
+  displayName = "Tamu Harfia",
+  isGuest = true,
+  onOpenAuth,
+  rightPanel,
+  children,
+}: AdaptiveShellProps) {
+  return (
+    <div className="min-h-screen bg-[#FAF9F6] text-[#1F3A36] flex flex-col md:flex-row">
+      {/* LEFT SIDEBAR NAVIGATION (Tablet & Desktop) */}
+      <aside className="hidden md:flex md:w-20 lg:w-64 shrink-0 flex-col border-r-2 border-[#E5E7E2] bg-white px-3 lg:px-4 py-6 sticky top-0 h-screen justify-between">
+        <div>
+          {/* Brand Logo */}
+          <div className="flex items-center gap-3 px-2 mb-8 justify-center lg:justify-start">
+            <div className="relative h-11 w-11 shrink-0 overflow-hidden rounded-2xl border-2 border-[#48B8A0]/40 shadow-sm">
+              <Image
+                src="/icons/icon-192x192.png"
+                alt="Logo Harfia"
+                fill
+                className="object-cover"
+                sizes="44px"
+              />
+            </div>
+            <div className="hidden lg:block">
+              <span className="text-2xl font-extrabold tracking-tight text-[#359681]">
+                Harfia
+              </span>
+              <p className="text-[11px] font-semibold text-[#5E7671] -mt-0.5">
+                Belajar Mengaji Seru
+              </p>
+            </div>
+          </div>
+
+          {/* Nav Links */}
+          <nav className="space-y-2" aria-label="Menu Utama">
+            {NAV_ITEMS.map((item) => {
+              const Icon = item.icon;
+              const isActive = activeTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => onSelectTab(item.id)}
+                  className={`w-full flex items-center gap-3.5 rounded-2xl px-3.5 py-3.5 font-bold text-sm transition-all cursor-pointer justify-center lg:justify-start ${
+                    isActive
+                      ? "bg-[#E7F7F3] text-[#2B8270] border-2 border-[#48B8A0]/50 shadow-sm"
+                      : "text-[#5E7671] hover:bg-[#FAF9F6] border-2 border-transparent"
+                  }`}
+                >
+                  <Icon className={`h-6 w-6 shrink-0 ${isActive ? "text-[#48B8A0]" : ""}`} />
+                  <span className="hidden lg:inline">{item.label}</span>
+                </button>
+              );
+            })}
+          </nav>
+        </div>
+
+        {/* Status Akun / Mode Tamu */}
+        <div className="hidden lg:block rounded-2xl border-2 border-[#E5E7E2] bg-[#FAF9F6] p-3.5">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs font-extrabold text-[#1F3A36] truncate">
+              {displayName}
+            </p>
+            <span
+              className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-extrabold ${
+                isGuest
+                  ? "bg-[#FEF5E4] text-[#B9770E]"
+                  : "bg-[#E7F7F3] text-[#2B8270]"
+              }`}
+            >
+              {isGuest ? "Tamu" : "Tersimpan"}
+            </span>
+          </div>
+          <p className="text-[11px] text-[#5E7671] mt-1 leading-snug">
+            {isGuest
+              ? "Progres tersimpan di perangkat ini. Masuk untuk sinkron antar HP & laptop."
+              : "Progres Anda otomatis tersimpan aman di Supabase."}
+          </p>
+          {isGuest && onOpenAuth && (
+            <button
+              type="button"
+              onClick={onOpenAuth}
+              className="mt-2.5 w-full cursor-pointer rounded-xl bg-[#48B8A0] py-2 text-xs font-extrabold text-white hover:bg-[#359681] transition-colors"
+            >
+              Masuk / Daftar Gratis
+            </button>
+          )}
+        </div>
+      </aside>
+
+      {/* MOBILE TOP BAR */}
+      <header className="md:hidden sticky top-0 z-30 flex items-center justify-between border-b-2 border-[#E5E7E2] bg-white/95 backdrop-blur px-4 py-2.5">
+        <div className="flex items-center gap-2">
+          <div className="relative h-8 w-8 overflow-hidden rounded-xl border border-[#48B8A0]/40">
+            <Image
+              src="/icons/icon-192x192.png"
+              alt="Logo Harfia"
+              fill
+              className="object-cover"
+              sizes="32px"
+            />
+          </div>
+          <span className="text-lg font-extrabold text-[#359681]">Harfia</span>
+        </div>
+
+        <div className="flex items-center gap-3 text-xs font-extrabold">
+          <span className="flex items-center gap-1 text-[#D48E1D]" title="Jejak Mengaji (Streak)">
+            <Flame className="h-4 w-4 fill-[#F5B041] text-[#F5B041]" />
+            {streak}
+          </span>
+          <span className="flex items-center gap-1 text-[#2E86AB]" title="Permata">
+            <Gem className="h-4 w-4 fill-[#48B8A0] text-[#359681]" />
+            {gems}
+          </span>
+          <span className="flex items-center gap-1 text-[#D94E4E]" title="Nyawa">
+            <Heart className="h-4 w-4 fill-[#EF6F6C] text-[#D94E4E]" />
+            {hearts}
+          </span>
+        </div>
+      </header>
+
+      {/* MAIN CONTENT + RIGHT PANEL */}
+      <div className="flex-1 flex justify-center pb-24 md:pb-10">
+        <div className="w-full max-w-[1060px] flex gap-6 px-4 sm:px-6 pt-5 md:pt-7">
+          {/* CENTER LEARNING AREA */}
+          <main className="flex-1 min-w-0 max-w-2xl mx-auto w-full">
+            {children}
+          </main>
+
+          {/* RIGHT STATUS & PROGRESS PANEL (Desktop lg+) */}
+          <aside className="hidden lg:flex w-80 shrink-0 flex-col gap-5 sticky top-7 self-start">
+            {rightPanel}
+          </aside>
+        </div>
+      </div>
+
+      {/* MOBILE BOTTOM NAVIGATION BAR */}
+      <nav
+        aria-label="Navigasi Bawah"
+        className="md:hidden fixed bottom-0 inset-x-0 z-30 border-t-2 border-[#E5E7E2] bg-white/95 backdrop-blur px-2 py-1.5 flex items-center justify-around"
+      >
+        {NAV_ITEMS.map((item) => {
+          const Icon = item.icon;
+          const isActive = activeTab === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => onSelectTab(item.id)}
+              className={`flex flex-col items-center justify-center min-w-[60px] min-h-[50px] rounded-2xl px-2 py-1 text-[11px] font-bold transition-colors ${
+                isActive ? "text-[#359681] bg-[#E7F7F3]" : "text-[#5E7671]"
+              }`}
+            >
+              <Icon className={`h-5 w-5 mb-0.5 ${isActive ? "text-[#48B8A0]" : ""}`} />
+              <span>{item.label}</span>
+            </button>
+          );
+        })}
+      </nav>
+    </div>
+  );
+}

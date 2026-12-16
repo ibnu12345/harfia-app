@@ -1,69 +1,389 @@
-import Image from "next/image";
+"use client";
 
-export default function Home() {
+import React, { useEffect, useState } from "react";
+import { LogOut, ShieldCheck, Gift, X } from "lucide-react";
+import { AdaptiveShell, NavTab } from "@/components/AdaptiveShell";
+import { BaVideoCard } from "@/components/BaVideoCard";
+import { BaMascot, BaAccessories } from "@/components/BaMascot";
+import { AuthPanel } from "@/components/AuthPanel";
+import { LevelMap } from "@/components/LevelMap";
+import { LessonViewer } from "@/components/LessonViewer";
+import { MetodeModal } from "@/components/MetodeModal";
+import { TahfidzMode } from "@/components/TahfidzMode";
+import { PracticeArena } from "@/components/PracticeArena";
+import { MiniGameArena } from "@/components/MiniGameArena";
+import { CostumeWardrobe } from "@/components/CostumeWardrobe";
+import { GamificationPanel } from "@/components/GamificationPanel";
+import { LevelUnit, TreasureChest, HARFIA_LEVELS } from "@/data/curriculum";
+import { TahfidzSurah } from "@/data/tahfidz";
+import { playSoftChime } from "@/lib/audio";
+import { getSupabaseClient } from "@/lib/supabase";
+import {
+  DEFAULT_GUEST_PROFILE,
+  DEFAULT_LEVEL_PROGRESS,
+  HarfiaProfile,
+  LevelProgressItem,
+  awardBadge,
+  fetchActiveProfile,
+  fetchLevelProgress,
+  loadOpenedChests,
+  saveLevelProgressItem,
+  saveOpenedChests,
+  saveProfilePatch,
+} from "@/lib/harfia-store";
+
+function computeLeague(xp: number): HarfiaProfile["league"] {
+  if (xp >= 250) return "Liga Permata";
+  if (xp >= 100) return "Liga Bintang";
+  return "Liga Awan";
+}
+
+export default function HomePage() {
+  const [activeTab, setActiveTab] = useState<NavTab>("belajar");
+  const [profile, setProfile] = useState<HarfiaProfile>(DEFAULT_GUEST_PROFILE);
+  const [progress, setProgress] = useState<Record<number, LevelProgressItem>>(
+    DEFAULT_LEVEL_PROGRESS
+  );
+  const [openedChests, setOpenedChests] = useState<string[]>([]);
+  const [activeLevel, setActiveLevel] = useState<LevelUnit | null>(null);
+  const [showMetode, setShowMetode] = useState(false);
+  const [chestBanner, setChestBanner] = useState<string | null>(null);
+
+  useEffect(() => {
+    let mounted = true;
+    const loadAll = async () => {
+      const loadedProfile = await fetchActiveProfile();
+      const loadedProgress = await fetchLevelProgress(loadedProfile);
+      if (mounted) {
+        setProfile(loadedProfile);
+        setProgress(loadedProgress);
+        setOpenedChests(loadOpenedChests());
+      }
+    };
+    loadAll();
+
+    const supabase = getSupabaseClient();
+    if (!supabase) return () => { mounted = false; };
+
+    const { data: sub } = supabase.auth.onAuthStateChange(() => {
+      loadAll();
+    });
+
+    return () => {
+      mounted = false;
+      sub.subscription.unsubscribe();
+    };
+  }, []);
+
+  const handleCompleteLevel = async (level: LevelUnit) => {
+    const nextProgress = { ...progress };
+    nextProgress[level.id] = { status: "completed", stars: 3 };
+
+    const nextLevelId = level.id + 1;
+    if (nextLevelId <= HARFIA_LEVELS.length && nextProgress[nextLevelId]?.status === "locked") {
+      nextProgress[nextLevelId] = { status: "unlocked", stars: 0 };
+    }
+    setProgress(nextProgress);
+
+    await saveLevelProgressItem(profile, level.id, nextProgress[level.id], nextProgress);
+    if (nextLevelId <= HARFIA_LEVELS.length) {
+      await saveLevelProgressItem(profile, nextLevelId, nextProgress[nextLevelId], nextProgress);
+    }
+
+    const nextXp = profile.xp + level.xpReward;
+    const updated = await saveProfilePatch(profile, {
+      xp: nextXp,
+      league: computeLeague(nextXp),
+    });
+    setProfile(updated);
+  };
+
+  const handleOpenChest = async (chest: TreasureChest) => {
+    if (openedChests.includes(chest.id)) return;
+    playSoftChime("chest");
+
+    const nextChests = [...openedChests, chest.id];
+    setOpenedChests(nextChests);
+    saveOpenedChests(nextChests);
+
+    const nextUnlocked = [...profile.unlockedAccessories];
+    const nextEquipped = { ...profile.equippedAccessories };
+    if (chest.accessoryUnlock && !nextUnlocked.includes(chest.accessoryUnlock.key)) {
+      nextUnlocked.push(chest.accessoryUnlock.key);
+      nextEquipped[chest.accessoryUnlock.key] = true;
+    }
+
+    const updated = await saveProfilePatch(profile, {
+      gems: profile.gems + chest.gemsReward,
+      unlockedAccessories: nextUnlocked,
+      equippedAccessories: nextEquipped,
+    });
+    setProfile(updated);
+
+    setChestBanner(
+      `Selamat! Kamu mendapat +${chest.gemsReward} Permata${
+        chest.accessoryUnlock ? ` & Kostum "${chest.accessoryUnlock.label}" untuk Maskot Ba!` : "!"
+      }`
+    );
+  };
+
+  const handlePlacementUnlock = async (unlockUpToLevel: number) => {
+    const nextProgress = { ...progress };
+    for (let id = 1; id <= HARFIA_LEVELS.length; id++) {
+      if (id < unlockUpToLevel) {
+        nextProgress[id] = { status: "completed", stars: 3 };
+      } else if (id === unlockUpToLevel && nextProgress[id]?.status === "locked") {
+        nextProgress[id] = { status: "unlocked", stars: 0 };
+      }
+      await saveLevelProgressItem(profile, id, nextProgress[id], nextProgress);
+    }
+    setProgress(nextProgress);
+    playSoftChime("success");
+  };
+
+  const handleCompleteSurah = async (surah: TahfidzSurah) => {
+    const nextXp = profile.xp + surah.xpReward;
+    const updated = await saveProfilePatch(profile, {
+      xp: nextXp,
+      league: computeLeague(nextXp),
+    });
+    setProfile(updated);
+    await awardBadge(updated, `tahfidz_${surah.id}`);
+  };
+
+  const handleEarnReward = async (xpAdd: number, gemsAdd = 0) => {
+    const nextXp = profile.xp + xpAdd;
+    const updated = await saveProfilePatch(profile, {
+      xp: nextXp,
+      gems: profile.gems + gemsAdd,
+      league: computeLeague(nextXp),
+    });
+    setProfile(updated);
+  };
+
+  const handleLoseHeart = async () => {
+    if (profile.hearts <= 1) return;
+    const updated = await saveProfilePatch(profile, {
+      hearts: Math.max(1, profile.hearts - 1),
+    });
+    setProfile(updated);
+  };
+
+  const handleRefillHeart = async () => {
+    const updated = await saveProfilePatch(profile, {
+      hearts: Math.min(5, profile.hearts + 1),
+    });
+    setProfile(updated);
+  };
+
+  const handleBuyStreakFreeze = async () => {
+    if (profile.gems < 25) return;
+    const updated = await saveProfilePatch(profile, {
+      gems: profile.gems - 25,
+      streakFreeze: profile.streakFreeze + 1,
+    });
+    setProfile(updated);
+  };
+
+  const handleToggleAccessory = async (key: keyof BaAccessories) => {
+    const nextAcc: BaAccessories = {
+      ...profile.equippedAccessories,
+      [key]: !profile.equippedAccessories[key],
+    };
+    const updated = await saveProfilePatch(profile, {
+      equippedAccessories: nextAcc,
+    });
+    setProfile(updated);
+  };
+
+  const handleBuyAccessory = async (key: keyof BaAccessories, cost: number) => {
+    if (profile.gems < cost) return;
+    const nextUnlocked = profile.unlockedAccessories.includes(key)
+      ? profile.unlockedAccessories
+      : [...profile.unlockedAccessories, key];
+    const nextAcc: BaAccessories = {
+      ...profile.equippedAccessories,
+      [key]: true,
+    };
+    const updated = await saveProfilePatch(profile, {
+      gems: profile.gems - cost,
+      unlockedAccessories: nextUnlocked,
+      equippedAccessories: nextAcc,
+    });
+    setProfile(updated);
+  };
+
+  const handleLogout = async () => {
+    const supabase = getSupabaseClient();
+    if (supabase) {
+      await supabase.auth.signOut();
+    }
+    const guest = await fetchActiveProfile();
+    const guestProg = await fetchLevelProgress(guest);
+    setProfile(guest);
+    setProgress(guestProg);
+  };
+
+  const gamificationWidget = (
+    <GamificationPanel
+      displayName={profile.displayName}
+      xp={profile.xp}
+      streak={profile.streak}
+      streakFreeze={profile.streakFreeze}
+      hearts={profile.hearts}
+      gems={profile.gems}
+      league={profile.league}
+      onBuyStreakFreeze={handleBuyStreakFreeze}
+      onRefillHeart={handleRefillHeart}
+    />
+  );
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
+    <AdaptiveShell
+      activeTab={activeTab}
+      onSelectTab={(tab) => {
+        setActiveTab(tab);
+        if (tab !== "belajar") setActiveLevel(null);
+      }}
+      xp={profile.xp}
+      streak={profile.streak}
+      hearts={profile.hearts}
+      gems={profile.gems}
+      league={profile.league}
+      displayName={profile.displayName}
+      isGuest={profile.isGuest}
+      onOpenAuth={() => setActiveTab("profil")}
+      rightPanel={gamificationWidget}
+    >
+      <MetodeModal open={showMetode} onClose={() => setShowMetode(false)} />
+
+      {activeTab === "belajar" ? (
+        activeLevel ? (
+          <LessonViewer
+            level={activeLevel}
+            accessories={profile.equippedAccessories}
+            onBack={() => setActiveLevel(null)}
+            onCompleteLevel={handleCompleteLevel}
+          />
+        ) : (
+          <div className="space-y-6">
+            <BaVideoCard
+              greetingTitle={`Assalamu'alaikum, ${profile.displayName}! 👋`}
+              greetingSubtitle="Pilih level di Peta Petualangan atau buka Mode Tahfidz untuk menyusun ayat!"
             />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+
+            {chestBanner && (
+              <div className="rounded-3xl border-2 border-[#F5B041] bg-[#FEF5E4] p-4 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <Gift className="h-6 w-6 text-[#F5B041] shrink-0" />
+                  <p className="text-xs sm:text-sm font-extrabold text-[#9A640A]">
+                    {chestBanner}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setChestBanner(null)}
+                  aria-label="Tutup pemberitahuan"
+                  className="cursor-pointer rounded-xl p-1 text-[#9A640A]"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            )}
+
+            <LevelMap
+              progress={progress}
+              openedChests={openedChests}
+              onSelectLevel={(lvl) => setActiveLevel(lvl)}
+              onOpenChest={handleOpenChest}
+              onOpenMetode={() => setShowMetode(true)}
+              onPlacementUnlock={handlePlacementUnlock}
+            />
+          </div>
+        )
+      ) : activeTab === "tahfidz" ? (
+        <TahfidzMode
+          accessories={profile.equippedAccessories}
+          onCompleteSurah={handleCompleteSurah}
+        />
+      ) : activeTab === "latihan" ? (
+        <PracticeArena
+          accessories={profile.equippedAccessories}
+          onEarnXp={(amt) => handleEarnReward(amt, 0)}
+          onLoseHeart={handleLoseHeart}
+        />
+      ) : activeTab === "game" ? (
+        <MiniGameArena
+          accessories={profile.equippedAccessories}
+          onReward={handleEarnReward}
+        />
+      ) : activeTab === "kostum" ? (
+        <CostumeWardrobe
+          gems={profile.gems}
+          equipped={profile.equippedAccessories}
+          unlocked={profile.unlockedAccessories}
+          onToggleEquip={handleToggleAccessory}
+          onBuyAccessory={handleBuyAccessory}
+        />
+      ) : (
+        <div className="space-y-6">
+          {profile.isGuest ? (
+            <AuthPanel
+              onSuccess={async () => {
+                const updated = await fetchActiveProfile();
+                const updatedProg = await fetchLevelProgress(updated);
+                setProfile(updated);
+                setProgress(updatedProg);
+                setActiveTab("belajar");
+              }}
+              onContinueGuest={() => setActiveTab("belajar")}
+            />
+          ) : (
+            <div className="rounded-3xl border-2 border-[#E5E7E2] bg-white p-6 sm:p-8 space-y-6">
+              <div className="flex flex-col sm:flex-row items-center gap-5">
+                <BaMascot
+                  mood="happy"
+                  accessories={profile.equippedAccessories}
+                  size={120}
+                />
+                <div className="text-center sm:text-left flex-1">
+                  <div className="inline-flex items-center gap-1.5 rounded-full bg-[#E7F7F3] px-3 py-1 text-xs font-extrabold text-[#2B8270] mb-2">
+                    <ShieldCheck className="h-4 w-4" />
+                    Akun Tersinkronisasi dengan Supabase
+                  </div>
+                  <h2 className="text-2xl font-extrabold text-[#1F3A36]">
+                    {profile.displayName}
+                  </h2>
+                  <p className="text-sm text-[#5E7671] mt-1">
+                    {profile.league} • {profile.xp} XP • {profile.gems} Permata
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap gap-3 pt-2 border-t border-[#E5E7E2]">
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("belajar")}
+                  className="btn-harfia cursor-pointer rounded-2xl bg-[#48B8A0] px-5 py-3 text-sm font-extrabold text-white shadow-[0_4px_0_#359681]"
+                >
+                  Lanjut Belajar
+                </button>
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="btn-harfia cursor-pointer inline-flex items-center gap-2 rounded-2xl border-2 border-[#E5E7E2] bg-white px-5 py-3 text-sm font-extrabold text-[#5E7671] shadow-[0_4px_0_#E5E7E2]"
+                >
+                  <LogOut className="h-4 w-4" />
+                  Keluar ke Mode Tamu
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Panel Misi, Lencana, Liga & Misi Bareng untuk layar HP/Tablet */}
+          <div className="lg:hidden">{gamificationWidget}</div>
         </div>
-      </main>
-    </div>
+      )}
+    </AdaptiveShell>
   );
 }

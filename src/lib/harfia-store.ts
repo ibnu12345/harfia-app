@@ -1,0 +1,277 @@
+import { BaAccessories } from "@/components/BaMascot";
+import { getSupabaseClient } from "./supabase";
+
+export type LevelStatus = "locked" | "unlocked" | "completed";
+
+export interface LevelProgressItem {
+  status: LevelStatus;
+  stars: number;
+}
+
+export interface HarfiaProfile {
+  id: string;
+  displayName: string;
+  xp: number;
+  streak: number;
+  streakFreeze: number;
+  hearts: number;
+  gems: number;
+  league: "Liga Awan" | "Liga Bintang" | "Liga Permata";
+  equippedAccessories: BaAccessories;
+  unlockedAccessories: string[];
+  isGuest: boolean;
+}
+
+const GUEST_STORAGE_KEY = "harfia_guest_profile_v1";
+const GUEST_PROGRESS_KEY = "harfia_guest_progress_v1";
+const GUEST_CHESTS_KEY = "harfia_guest_chests_v1";
+
+export const DEFAULT_GUEST_PROFILE: HarfiaProfile = {
+  id: "guest",
+  displayName: "Tamu Harfia",
+  xp: 20,
+  streak: 1,
+  streakFreeze: 1,
+  hearts: 5,
+  gems: 50,
+  league: "Liga Awan",
+  equippedAccessories: { peci: true, glasses: false, lantern: false },
+  unlockedAccessories: ["peci"],
+  isGuest: true,
+};
+
+export const DEFAULT_LEVEL_PROGRESS: Record<number, LevelProgressItem> = {
+  1: { status: "unlocked", stars: 0 },
+  2: { status: "locked", stars: 0 },
+  3: { status: "locked", stars: 0 },
+  4: { status: "locked", stars: 0 },
+  5: { status: "locked", stars: 0 },
+  6: { status: "locked", stars: 0 },
+  7: { status: "locked", stars: 0 },
+  8: { status: "locked", stars: 0 },
+};
+
+export function loadGuestProfile(): HarfiaProfile {
+  if (typeof window === "undefined") return DEFAULT_GUEST_PROFILE;
+  try {
+    const raw = window.localStorage.getItem(GUEST_STORAGE_KEY);
+    if (!raw) return DEFAULT_GUEST_PROFILE;
+    const parsed = JSON.parse(raw) as Partial<HarfiaProfile>;
+    return {
+      ...DEFAULT_GUEST_PROFILE,
+      ...parsed,
+      equippedAccessories: {
+        ...DEFAULT_GUEST_PROFILE.equippedAccessories,
+        ...(parsed.equippedAccessories ?? {}),
+      },
+      isGuest: true,
+    };
+  } catch {
+    return DEFAULT_GUEST_PROFILE;
+  }
+}
+
+export function saveGuestProfile(profile: HarfiaProfile): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(GUEST_STORAGE_KEY, JSON.stringify({ ...profile, isGuest: true }));
+  } catch {
+    // Abaikan jika penyimpanan browser penuh
+  }
+}
+
+export function loadGuestProgress(): Record<number, LevelProgressItem> {
+  if (typeof window === "undefined") return DEFAULT_LEVEL_PROGRESS;
+  try {
+    const raw = window.localStorage.getItem(GUEST_PROGRESS_KEY);
+    if (!raw) return DEFAULT_LEVEL_PROGRESS;
+    return { ...DEFAULT_LEVEL_PROGRESS, ...(JSON.parse(raw) as Record<number, LevelProgressItem>) };
+  } catch {
+    return DEFAULT_LEVEL_PROGRESS;
+  }
+}
+
+export function saveGuestProgress(progress: Record<number, LevelProgressItem>): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(GUEST_PROGRESS_KEY, JSON.stringify(progress));
+  } catch {
+    // Abaikan jika penyimpanan browser penuh
+  }
+}
+
+export function loadOpenedChests(): string[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = window.localStorage.getItem(GUEST_CHESTS_KEY);
+    return raw ? (JSON.parse(raw) as string[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveOpenedChests(chests: string[]): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(GUEST_CHESTS_KEY, JSON.stringify(chests));
+  } catch {
+    // Abaikan
+  }
+}
+
+/**
+ * Mengambil profil aktif: dari Supabase jika user sudah login,
+ * atau dari localStorage jika user memakai Mode Tamu.
+ */
+export async function fetchActiveProfile(): Promise<HarfiaProfile> {
+  const supabase = getSupabaseClient();
+  if (!supabase) return loadGuestProfile();
+
+  const { data: sessionData } = await supabase.auth.getSession();
+  const user = sessionData.session?.user;
+  if (!user) return loadGuestProfile();
+
+  const { data, error } = await supabase
+    .from("harfia_profiles")
+    .select("*")
+    .eq("id", user.id)
+    .single();
+
+  if (error || !data) {
+    const fallbackName =
+      (user.user_metadata?.display_name as string | undefined) ||
+      user.email?.split("@")[0] ||
+      "Sahabat Harfia";
+
+    await supabase.from("harfia_profiles").upsert({
+      id: user.id,
+      display_name: fallbackName,
+    });
+
+    return {
+      ...DEFAULT_GUEST_PROFILE,
+      id: user.id,
+      displayName: fallbackName,
+      isGuest: false,
+    };
+  }
+
+  return {
+    id: data.id,
+    displayName: data.display_name ?? "Sahabat Harfia",
+    xp: data.xp ?? 0,
+    streak: data.streak ?? 1,
+    streakFreeze: data.streak_freeze ?? 1,
+    hearts: data.hearts ?? 5,
+    gems: data.gems ?? 50,
+    league: (data.league as HarfiaProfile["league"]) ?? "Liga Awan",
+    equippedAccessories: (data.equipped_accessories as BaAccessories) ?? {
+      peci: true,
+      glasses: false,
+      lantern: false,
+    },
+    unlockedAccessories: (data.unlocked_accessories as string[]) ?? ["peci"],
+    isGuest: false,
+  };
+}
+
+/**
+ * Menyimpan perubahan profil (kostum, XP, permata, dll.) ke Supabase atau localStorage.
+ */
+export async function saveProfilePatch(
+  current: HarfiaProfile,
+  patch: Partial<HarfiaProfile>
+): Promise<HarfiaProfile> {
+  const updated: HarfiaProfile = { ...current, ...patch };
+
+  if (updated.isGuest) {
+    saveGuestProfile(updated);
+    return updated;
+  }
+
+  const supabase = getSupabaseClient();
+  if (!supabase) return updated;
+
+  await supabase
+    .from("harfia_profiles")
+    .update({
+      display_name: updated.displayName,
+      xp: updated.xp,
+      streak: updated.streak,
+      streak_freeze: updated.streakFreeze,
+      hearts: updated.hearts,
+      gems: updated.gems,
+      league: updated.league,
+      equipped_accessories: updated.equippedAccessories,
+      unlocked_accessories: updated.unlockedAccessories,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", updated.id);
+
+  return updated;
+}
+
+export async function fetchLevelProgress(
+  profile: HarfiaProfile
+): Promise<Record<number, LevelProgressItem>> {
+  if (profile.isGuest) return loadGuestProgress();
+
+  const supabase = getSupabaseClient();
+  if (!supabase) return loadGuestProgress();
+
+  const { data } = await supabase
+    .from("harfia_level_progress")
+    .select("level_id, status, stars")
+    .eq("user_id", profile.id);
+
+  const merged = { ...DEFAULT_LEVEL_PROGRESS };
+  if (data) {
+    for (const row of data) {
+      merged[row.level_id] = {
+        status: (row.status as LevelStatus) ?? "unlocked",
+        stars: row.stars ?? 0,
+      };
+    }
+  }
+  return merged;
+}
+
+export async function saveLevelProgressItem(
+  profile: HarfiaProfile,
+  levelId: number,
+  item: LevelProgressItem,
+  allProgress: Record<number, LevelProgressItem>
+): Promise<void> {
+  if (profile.isGuest) {
+    saveGuestProgress(allProgress);
+    return;
+  }
+
+  const supabase = getSupabaseClient();
+  if (!supabase) return;
+
+  await supabase.from("harfia_level_progress").upsert(
+    {
+      user_id: profile.id,
+      level_id: levelId,
+      status: item.status,
+      stars: item.stars,
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: "user_id,level_id" }
+  );
+}
+
+export async function awardBadge(profile: HarfiaProfile, badgeCode: string): Promise<void> {
+  if (profile.isGuest) return;
+  const supabase = getSupabaseClient();
+  if (!supabase) return;
+
+  await supabase.from("harfia_badges").upsert(
+    {
+      user_id: profile.id,
+      badge_code: badgeCode,
+    },
+    { onConflict: "user_id,badge_code" }
+  );
+}
