@@ -17,6 +17,8 @@ import {
   Clock,
   Download,
   Users,
+  LayoutGrid,
+  X,
 } from "lucide-react";
 import { isSoundMuted, setSoundMuted, playSoftChime } from "@/lib/audio";
 
@@ -54,6 +56,9 @@ const NAV_ITEMS: { id: NavTab; label: string; icon: React.ComponentType<{ classN
  * - Mobile (< md): Layar vertikal penuh + Top Bar ringkas + Bottom Navigation Bar ramah jempol.
  * - Tablet & Desktop (>= md / lg): Left Sidebar Navigation + Area Belajar di tengah + Panel Progres/Streak/Liga di kanan.
  */
+const MOBILE_PRIMARY_TABS: NavTab[] = ["belajar", "tahfidz", "latihan", "sholat"];
+const MOBILE_MORE_TABS: NavTab[] = ["game", "teman", "kostum", "profil"];
+
 export function AdaptiveShell({
   activeTab,
   onSelectTab,
@@ -70,6 +75,7 @@ export function AdaptiveShell({
   children,
 }: AdaptiveShellProps) {
   const [muted, setMuted] = React.useState(false);
+  const [moreOpen, setMoreOpen] = React.useState(false);
 
   React.useEffect(() => {
     setMuted(isSoundMuted());
@@ -261,41 +267,102 @@ export function AdaptiveShell({
         </div>
       </div>
 
-      {/* MOBILE BOTTOM NAVIGATION BAR (Adaptif Portrait & Landscape) */}
+      {/* MOBILE "LAINNYA" SHEET (Game, Teman, Kostum, Profil) */}
+      {moreOpen && (
+        <div
+          className="md:hidden fixed inset-0 z-40 bg-black/40 backdrop-blur-xs flex items-end"
+          onClick={() => setMoreOpen(false)}
+        >
+          <div
+            className="w-full rounded-t-3xl border-t-2 border-[#E5E7E2] bg-white p-5 pb-8 space-y-4 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-extrabold text-[#1F3A36]">
+                Menu Lainnya
+              </h3>
+              <button
+                type="button"
+                onClick={() => setMoreOpen(false)}
+                aria-label="Tutup menu"
+                className="cursor-pointer rounded-xl p-1.5 text-[#5E7671] hover:bg-[#FAF9F6]"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              {NAV_ITEMS.filter((i) => MOBILE_MORE_TABS.includes(i.id)).map((item) => {
+                const Icon = item.icon;
+                const isActive = activeTab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      onSelectTab(item.id);
+                      setMoreOpen(false);
+                    }}
+                    className={`btn-harfia cursor-pointer flex items-center gap-3 rounded-2xl border-2 p-4 text-left ${
+                      isActive
+                        ? "bg-[#E7F7F3] border-[#48B8A0] text-[#2B8270]"
+                        : "bg-[#FAF9F6] border-[#E5E7E2] text-[#1F3A36]"
+                    }`}
+                  >
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white border border-[#E5E7E2]">
+                      <Icon className="h-5 w-5 text-[#48B8A0]" />
+                    </div>
+                    <span className="text-sm font-extrabold">{item.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MOBILE BOTTOM NAVIGATION BAR (5 Tombol Lega & Nyaman) */}
       <nav
         aria-label="Navigasi Bawah"
-        className="md:hidden fixed bottom-0 inset-x-0 z-30 border-t-2 border-[#E5E7E2] bg-white/95 backdrop-blur px-1.5 py-1 flex items-center justify-around safe-area-bottom"
+        className="md:hidden fixed bottom-0 inset-x-0 z-30 border-t-2 border-[#E5E7E2] bg-white/95 backdrop-blur px-2 py-1.5 flex items-center justify-around"
       >
-        {NAV_ITEMS.map((item) => {
+        {NAV_ITEMS.filter((i) => MOBILE_PRIMARY_TABS.includes(i.id)).map((item) => {
           const Icon = item.icon;
-          const isActive = activeTab === item.id;
-          const [muted, setMuted] = React.useState(false);
-
-  React.useEffect(() => {
-    setMuted(isSoundMuted());
-  }, []);
-
-  const toggleSound = () => {
-    const next = !muted;
-    setMuted(next);
-    setSoundMuted(next);
-    if (!next) playSoftChime("tap");
-  };
-
-  return (
+          const isActive = activeTab === item.id && !moreOpen;
+          return (
             <button
               key={item.id}
               type="button"
-              onClick={() => onSelectTab(item.id)}
-              className={`flex flex-col items-center justify-center min-w-[48px] flex-1 max-w-[84px] min-h-[46px] rounded-2xl px-1 py-1 text-[10px] sm:text-[11px] font-bold transition-colors ${
+              onClick={() => {
+                onSelectTab(item.id);
+                setMoreOpen(false);
+              }}
+              className={`flex flex-col items-center justify-center flex-1 max-w-[76px] min-h-[52px] rounded-2xl px-1.5 py-1.5 text-[11px] font-extrabold transition-colors ${
                 isActive ? "text-[#359681] bg-[#E7F7F3]" : "text-[#5E7671]"
               }`}
             >
-              <Icon className={`h-5 w-5 mb-0.5 ${isActive ? "text-[#48B8A0]" : ""}`} />
-              <span className="truncate max-w-full">{item.label}</span>
+              <Icon className={`h-6 w-6 mb-0.5 ${isActive ? "text-[#48B8A0]" : ""}`} />
+              <span>{item.label}</span>
             </button>
           );
         })}
+
+        <button
+          type="button"
+          onClick={() => setMoreOpen((v) => !v)}
+          className={`flex flex-col items-center justify-center flex-1 max-w-[76px] min-h-[52px] rounded-2xl px-1.5 py-1.5 text-[11px] font-extrabold transition-colors ${
+            moreOpen || MOBILE_MORE_TABS.includes(activeTab)
+              ? "text-[#359681] bg-[#E7F7F3]"
+              : "text-[#5E7671]"
+          }`}
+        >
+          <LayoutGrid
+            className={`h-6 w-6 mb-0.5 ${
+              moreOpen || MOBILE_MORE_TABS.includes(activeTab) ? "text-[#48B8A0]" : ""
+            }`}
+          />
+          <span>Lainnya</span>
+        </button>
       </nav>
     </div>
   );
