@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Image from "next/image";
-import { LogOut, ShieldCheck } from "lucide-react";
+import { LogOut, ShieldCheck, Download } from "lucide-react";
 import { AdaptiveShell, NavTab } from "@/components/AdaptiveShell";
 import { BaVideoCard } from "@/components/BaVideoCard";
 import { DailyInspirationCard } from "@/components/DailyInspirationCard";
@@ -17,6 +17,9 @@ import { MiniGameArena } from "@/components/MiniGameArena";
 import { CostumeWardrobe } from "@/components/CostumeWardrobe";
 import { GamificationPanel } from "@/components/GamificationPanel";
 import { RewardToastModal, RewardPopupData } from "@/components/RewardToastModal";
+import { GlobalAudioBar } from "@/components/GlobalAudioBar";
+import { PrayerAdzanPanel } from "@/components/PrayerAdzanPanel";
+import { InstallAppModals, usePwaInstall } from "@/components/InstallAppPrompt";
 import { LevelUnit, TreasureChest, HARFIA_LEVELS } from "@/data/curriculum";
 import { TahfidzSurah } from "@/data/tahfidz";
 import { playSoftChime } from "@/lib/audio";
@@ -51,6 +54,7 @@ export default function HomePage() {
   const [activeLevel, setActiveLevel] = useState<LevelUnit | null>(null);
   const [showMetode, setShowMetode] = useState(false);
   const [rewardPopup, setRewardPopup] = useState<RewardPopupData | null>(null);
+  const pwaInstall = usePwaInstall();
 
   useEffect(() => {
     let mounted = true;
@@ -264,8 +268,17 @@ export default function HomePage() {
       displayName={profile.displayName}
       isGuest={profile.isGuest}
       onOpenAuth={() => setActiveTab("profil")}
+      onDownloadApp={pwaInstall.triggerInstall}
       rightPanel={gamificationWidget}
     >
+      <GlobalAudioBar />
+      <InstallAppModals
+        showInitialModal={pwaInstall.showInitialModal}
+        showManualGuide={pwaInstall.showManualGuide}
+        onInstall={pwaInstall.triggerInstall}
+        onDismissInitial={pwaInstall.dismissInitialModal}
+        onCloseManual={() => pwaInstall.setShowManualGuide(false)}
+      />
       <MetodeModal open={showMetode} onClose={() => setShowMetode(false)} />
       <RewardToastModal
         data={rewardPopup}
@@ -323,6 +336,8 @@ export default function HomePage() {
           onEarnXp={(amt) => handleEarnReward(amt, 0)}
           onLoseHeart={handleLoseHeart}
         />
+      ) : activeTab === "sholat" ? (
+        <PrayerAdzanPanel />
       ) : activeTab === "game" ? (
         <MiniGameArena
           accessories={profile.equippedAccessories}
@@ -331,6 +346,7 @@ export default function HomePage() {
       ) : activeTab === "kostum" ? (
         <CostumeWardrobe
           gems={profile.gems}
+          xp={profile.xp}
           equipped={profile.equippedAccessories}
           unlocked={profile.unlockedAccessories}
           onToggleEquip={handleToggleAccessory}
@@ -390,6 +406,26 @@ export default function HomePage() {
               </div>
             </div>
           )}
+
+          {/* Tombol Download / Install Aplikasi PWA */}
+          <div className="rounded-3xl border-2 border-[#48B8A0]/35 bg-[#E7F7F3] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <h3 className="text-sm font-extrabold text-[#1F3A36]">
+                Pasang Aplikasi Harfia di HP / Laptop
+              </h3>
+              <p className="text-xs text-[#5E7671] mt-0.5">
+                Pasang langsung ke layar utama seperti aplikasi APK tanpa perlu lewat Play Store.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={pwaInstall.triggerInstall}
+              className="btn-harfia cursor-pointer shrink-0 inline-flex items-center justify-center gap-2 rounded-2xl bg-[#48B8A0] px-5 py-3 text-xs sm:text-sm font-extrabold text-white shadow-[0_4px_0_#359681]"
+            >
+              <Download className="h-4 w-4" />
+              Download Aplikasi / APK
+            </button>
+          </div>
 
           {/* Panel Misi, Lencana, Liga & Misi Bareng untuk layar HP/Tablet */}
           <div className="lg:hidden">{gamificationWidget}</div>

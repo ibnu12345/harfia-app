@@ -7,8 +7,16 @@ export type BaMood = "idle" | "happy" | "encourage" | "celebrate";
 
 export interface BaAccessories {
   peci?: boolean;
+  kopiah?: boolean;
+  sorban?: boolean;
+  crown?: boolean;
   glasses?: boolean;
+  starGlasses?: boolean;
+  jubah?: boolean;
+  vest?: boolean;
   lantern?: boolean;
+  tasbih?: boolean;
+  mushaf?: boolean;
 }
 
 interface BaMascotProps {
@@ -218,6 +226,43 @@ export function BaMascot({
             </g>
           )}
 
+          {/* Aksesoris: Kacamata Bintang Emas */}
+          {accessories.starGlasses && (
+            <g stroke="#D48E1D" strokeWidth="3" fill="rgba(245,176,65,0.22)">
+              <rect x="59" y="84" width="38" height="28" rx="9" />
+              <rect x="123" y="84" width="38" height="28" rx="9" />
+              <line x1="97" y1="97" x2="123" y2="97" strokeLinecap="round" />
+            </g>
+          )}
+
+          {/* Pakaian: Jubah Gamis Putih-Toska */}
+          {accessories.jubah && (
+            <path
+              d="M52 138 Q110 156 168 138 L164 156 Q110 170 56 156 Z"
+              fill="#FAF9F6"
+              stroke="#48B8A0"
+              strokeWidth="2.4"
+            />
+          )}
+
+          {/* Pakaian: Rompi Emas Hafidz */}
+          {accessories.vest && (
+            <g>
+              <path
+                d="M58 136 L86 144 L84 160 L54 152 Z"
+                fill="#F5B041"
+                stroke="#B9770E"
+                strokeWidth="2"
+              />
+              <path
+                d="M162 136 L134 144 L136 160 L166 152 Z"
+                fill="#F5B041"
+                stroke="#B9770E"
+                strokeWidth="2"
+              />
+            </g>
+          )}
+
           {/* Badan huruf Ba (ب) berbentuk lengkung toska */}
           <path
             d="M32 104 C28 104, 24 114, 26 128 C30 156, 60 168, 110 168 C160 168, 190 156, 194 128 C196 114, 192 104, 188 104 C180 104, 174 112, 170 124 C164 140, 146 146, 110 146 C74 146, 56 140, 50 124 C46 112, 40 104, 32 104 Z"
@@ -267,6 +312,42 @@ export function BaMascot({
             </g>
           )}
 
+          {/* Aksesoris: Kopiah Beludru Hitam */}
+          {accessories.kopiah && (
+            <g transform="translate(78, 22)">
+              <path
+                d="M8 26 L12 6 C14 2, 50 2, 52 6 L56 26 C42 30, 22 30, 8 26 Z"
+                fill="#1F2937"
+                stroke="#111827"
+                strokeWidth="2.2"
+              />
+              <path d="M10 22 Q32 26 54 22" fill="none" stroke="#F5B041" strokeWidth="2" />
+            </g>
+          )}
+
+          {/* Aksesoris: Sorban Putih-Emas */}
+          {accessories.sorban && (
+            <g transform="translate(66, 20)">
+              <ellipse cx="44" cy="24" rx="34" ry="12" fill="#FFFFFF" stroke="#D48E1D" strokeWidth="2.2" />
+              <path d="M16 20 Q44 10 72 20" fill="none" stroke="#F5B041" strokeWidth="2.5" />
+              <circle cx="44" cy="18" r="4" fill="#F5B041" />
+            </g>
+          )}
+
+          {/* Aksesoris: Mahkota Bintang */}
+          {accessories.crown && (
+            <g transform="translate(80, 14)">
+              <path
+                d="M6 30 L12 10 L22 22 L30 6 L38 22 L48 10 L54 30 Z"
+                fill="#F5B041"
+                stroke="#B9770E"
+                strokeWidth="2.2"
+                strokeLinejoin="round"
+              />
+              <circle cx="30" cy="22" r="3.5" fill="#48B8A0" />
+            </g>
+          )}
+
           {/* Aksesoris: Lentera Ramadhan */}
           {accessories.lantern && (
             <g transform="translate(174, 126)">
@@ -275,6 +356,32 @@ export function BaMascot({
               <rect x="4" y="10" width="16" height="18" rx="3" fill="#FFF3C4" stroke="#A8680B" strokeWidth="1.8" />
               <circle cx="12" cy="19" r="4.5" fill="#F5B041" opacity="0.85" />
               <path d="M4 28 L20 28 L16 33 L8 33 Z" fill="#D48E1D" stroke="#A8680B" strokeWidth="1.6" />
+            </g>
+          )}
+
+          {/* Aksesoris: Tasbih Mutiara */}
+          {accessories.tasbih && (
+            <g transform="translate(22, 134)">
+              {[0, 1, 2, 3, 4, 5].map((idx) => (
+                <circle
+                  key={idx}
+                  cx={8 + Math.sin(idx * 0.9) * 8}
+                  cy={idx * 7}
+                  r="4"
+                  fill={idx % 2 === 0 ? "#48B8A0" : "#F5B041"}
+                  stroke="#297B6A"
+                  strokeWidth="1.4"
+                />
+              ))}
+            </g>
+          )}
+
+          {/* Aksesoris: Mushaf Mini Emas */}
+          {accessories.mushaf && (
+            <g transform="translate(166, 86) rotate(10)">
+              <rect x="0" y="0" width="26" height="32" rx="4" fill="#359681" stroke="#1F3A36" strokeWidth="2" />
+              <rect x="4" y="4" width="18" height="24" rx="2" fill="none" stroke="#F5B041" strokeWidth="1.6" />
+              <circle cx="13" cy="16" r="4" fill="#F5B041" />
             </g>
           )}
         </svg>

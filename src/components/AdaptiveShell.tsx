@@ -14,10 +14,12 @@ import {
   Target,
   Volume2,
   VolumeX,
+  Clock,
+  Download,
 } from "lucide-react";
 import { isSoundMuted, setSoundMuted, playSoftChime } from "@/lib/audio";
 
-export type NavTab = "belajar" | "tahfidz" | "latihan" | "game" | "kostum" | "profil";
+export type NavTab = "belajar" | "tahfidz" | "latihan" | "sholat" | "game" | "kostum" | "profil";
 
 interface AdaptiveShellProps {
   activeTab: NavTab;
@@ -30,6 +32,7 @@ interface AdaptiveShellProps {
   displayName?: string;
   isGuest?: boolean;
   onOpenAuth?: () => void;
+  onDownloadApp?: () => void;
   rightPanel?: React.ReactNode;
   children: React.ReactNode;
 }
@@ -38,8 +41,9 @@ const NAV_ITEMS: { id: NavTab; label: string; icon: React.ComponentType<{ classN
   { id: "belajar", label: "Belajar", icon: BookOpen },
   { id: "tahfidz", label: "Tahfidz", icon: BookMarked },
   { id: "latihan", label: "Latihan", icon: Target },
-  { id: "game", label: "Mini Game", icon: Gamepad2 },
-  { id: "kostum", label: "Kostum Ba", icon: Shirt },
+  { id: "sholat", label: "Sholat", icon: Clock },
+  { id: "game", label: "Game", icon: Gamepad2 },
+  { id: "kostum", label: "Kostum", icon: Shirt },
   { id: "profil", label: "Profil", icon: User },
 ];
 
@@ -59,6 +63,7 @@ export function AdaptiveShell({
   displayName = "Tamu Harfia",
   isGuest = true,
   onOpenAuth,
+  onDownloadApp,
   rightPanel,
   children,
 }: AdaptiveShellProps) {
@@ -156,7 +161,7 @@ export function AdaptiveShell({
           </div>
           <p className="text-[11px] text-[#5E7671] mt-1 leading-snug">
             {isGuest
-              ? "Progres tersimpan di perangkat ini. Masuk untuk sinkron antar HP & laptop."
+              ? "Mode Tamu: progres tidak tersimpan permanen. Login agar aman!"
               : "Progres Anda otomatis tersimpan aman di Supabase."}
           </p>
           {isGuest && onOpenAuth && (
@@ -165,7 +170,17 @@ export function AdaptiveShell({
               onClick={onOpenAuth}
               className="mt-2.5 w-full cursor-pointer rounded-xl bg-[#48B8A0] py-2 text-xs font-extrabold text-white hover:bg-[#359681] transition-colors"
             >
-              Masuk / Daftar Gratis
+              Masuk / Google
+            </button>
+          )}
+          {onDownloadApp && (
+            <button
+              type="button"
+              onClick={onDownloadApp}
+              className="mt-2 w-full cursor-pointer flex items-center justify-center gap-1.5 rounded-xl bg-[#FEF5E4] border border-[#F5B041]/50 py-1.5 text-[11px] font-extrabold text-[#B9770E]"
+            >
+              <Download className="h-3.5 w-3.5" />
+              Download Aplikasi / APK
             </button>
           )}
           <button
@@ -194,7 +209,18 @@ export function AdaptiveShell({
           <span className="text-lg font-extrabold text-[#359681]">Harfia</span>
         </div>
 
-        <div className="flex items-center gap-2.5 text-xs font-extrabold">
+        <div className="flex items-center gap-2 text-xs font-extrabold">
+          {onDownloadApp && (
+            <button
+              type="button"
+              onClick={onDownloadApp}
+              aria-label="Download Aplikasi Harfia"
+              className="cursor-pointer inline-flex items-center gap-1 rounded-xl bg-[#E7F7F3] border border-[#48B8A0]/40 px-2 py-1 text-[10px] font-extrabold text-[#2B8270]"
+            >
+              <Download className="h-3 w-3" />
+              APK
+            </button>
+          )}
           <button
             type="button"
             onClick={toggleSound}
