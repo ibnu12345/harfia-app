@@ -64,7 +64,12 @@ export default function HomePage() {
   const [profileError, setProfileError] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState(false);
   const [certificate, setCertificate] = useState<CertificateData | null>(null);
+  const [boostActive, setBoostActive] = useState(false);
   const pwaInstall = usePwaInstall();
+
+  useEffect(() => {
+    setBoostActive(isXpBoostActive(profile));
+  }, [profile]);
 
   useEffect(() => {
     let mounted = true;
@@ -376,7 +381,7 @@ export default function HomePage() {
       league={profile.league}
       dailyGoalXp={profile.dailyGoalXp}
       activeDates={profile.activeDates}
-      xpBoostActive={isXpBoostActive(profile)}
+      xpBoostActive={boostActive}
       onBuyStreakFreeze={handleBuyStreakFreeze}
       onBuyXpBoost={handleBuyXpBoost}
       onBuyFullHearts={handleBuyFullHearts}

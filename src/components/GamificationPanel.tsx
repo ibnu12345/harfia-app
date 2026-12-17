@@ -89,17 +89,24 @@ export function GamificationPanel({
 
   const combinedQuestXp = Math.min(100, xp + 35);
 
-  // 14 hari terakhir untuk Kalender Mengaji
-  const last14Days = Array.from({ length: 14 }, (_, idx) => {
-    const d = new Date();
-    d.setDate(d.getDate() - (13 - idx));
-    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-    return {
-      key,
-      dayNum: d.getDate(),
-      active: activeDates.includes(key),
-    };
-  });
+  // 14 hari terakhir untuk Kalender Mengaji (dihitung di client via useEffect agar aman untuk prerender)
+  const [last14Days, setLast14Days] = useState<
+    { key: string; dayNum: number; active: boolean }[]
+  >([]);
+
+  useEffect(() => {
+    const days = Array.from({ length: 14 }, (_, idx) => {
+      const d = new Date();
+      d.setDate(d.getDate() - (13 - idx));
+      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      return {
+        key,
+        dayNum: d.getDate(),
+        active: activeDates.includes(key),
+      };
+    });
+    setLast14Days(days);
+  }, [activeDates]);
 
   return (
     <div className="space-y-4">
