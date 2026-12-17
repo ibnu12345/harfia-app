@@ -1,8 +1,9 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Bell, BellRing, Clock, MapPin, Volume2, Loader2 } from "lucide-react";
+import { Bell, BellRing, Clock, MapPin, Volume2, Loader2, Compass, BookOpen } from "lucide-react";
 import { playQariAudio } from "@/lib/audio";
+import { QiblaCompass, TasbihCounter, WorshipGuide } from "@/components/WorshipExtras";
 
 interface PrayerTimes {
   imsak: string;
@@ -27,6 +28,9 @@ const ADZAN_ENABLED_KEY = "harfia_adzan_auto_v1";
 const ADZAN_AUDIO_URL = "https://www.islamcan.com/audio/adhan/azan1.mp3";
 
 export function PrayerAdzanPanel() {
+  const [worshipSubTab, setWorshipSubTab] = useState<
+    "jadwal" | "kiblat" | "panduan" | "tasbih"
+  >("jadwal");
   const [provinces, setProvinces] = useState<string[]>(["DKI Jakarta", "Jawa Barat", "Jawa Tengah", "Jawa Timur"]);
   const [cities, setCities] = useState<string[]>(["Kota Jakarta"]);
   const [selectedProvince, setSelectedProvince] = useState("DKI Jakarta");
@@ -226,7 +230,43 @@ export function PrayerAdzanPanel() {
         </div>
       </div>
 
-      {/* Pilih Wilayah */}
+      {/* Sub-Menu Ibadah: Jadwal, Kiblat, Panduan Wudhu/Sholat, Tasbih */}
+      <div className="flex flex-wrap gap-2">
+        {[
+          { id: "jadwal", label: "Jadwal & Adzan", icon: Clock },
+          { id: "kiblat", label: "Arah Kiblat", icon: Compass },
+          { id: "panduan", label: "Wudhu & Sholat", icon: BookOpen },
+          { id: "tasbih", label: "Tasbih Digital", icon: Bell },
+        ].map((t) => {
+          const Icon = t.icon;
+          const active = worshipSubTab === t.id;
+          return (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setWorshipSubTab(t.id as typeof worshipSubTab)}
+              className={`btn-harfia cursor-pointer inline-flex items-center gap-1.5 rounded-2xl border-2 px-3.5 py-2.5 text-xs font-extrabold ${
+                active
+                  ? "bg-[#E7F7F3] border-[#48B8A0] text-[#2B8270]"
+                  : "bg-white border-[#E5E7E2] text-[#5E7671]"
+              }`}
+            >
+              <Icon className="h-4 w-4" />
+              {t.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {worshipSubTab === "kiblat" ? (
+        <QiblaCompass />
+      ) : worshipSubTab === "panduan" ? (
+        <WorshipGuide />
+      ) : worshipSubTab === "tasbih" ? (
+        <TasbihCounter />
+      ) : (
+        <>
+          {/* Pilih Wilayah */}
       <div className="rounded-3xl border-2 border-[#E5E7E2] bg-white p-5 space-y-4">
         <div className="flex items-center gap-2 text-xs font-extrabold text-[#359681] uppercase">
           <MapPin className="h-4 w-4" />
@@ -321,6 +361,8 @@ export function PrayerAdzanPanel() {
           💡 <strong>Tips:</strong> Pasang Harfia ke layar utama HP (*Install Aplikasi*) dan aktifkan notifikasi agar pengingat &amp; adzan berbunyi saat aplikasi dibuka pada waktunya.
         </p>
       </div>
+        </>
+      )}
     </div>
   );
 }

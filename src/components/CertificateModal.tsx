@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { Award, Download, X } from "lucide-react";
+import { Award, Download, X, Share2 } from "lucide-react";
 import { BaMascot, BaAccessories } from "@/components/BaMascot";
 
 export interface CertificateData {
@@ -122,8 +122,19 @@ export function CertificateModal({
             className="btn-harfia flex-1 cursor-pointer inline-flex items-center justify-center gap-2 rounded-2xl bg-[#48B8A0] py-3.5 text-sm font-extrabold text-white shadow-[0_4px_0_#359681]"
           >
             <Download className="h-4 w-4" />
-            Simpan Gambar (PNG)
+            Simpan Gambar
           </button>
+          <a
+            href={`https://wa.me/?text=${encodeURIComponent(
+              `Alhamdulillah! ${data.recipientName} baru saja menyelesaikan "${data.achievementTitle}" di aplikasi mengaji Harfia! Yuk belajar bersama di https://harfia-app.vercel.app`
+            )}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="btn-harfia inline-flex items-center justify-center gap-2 rounded-2xl bg-[#25D366] px-4 py-3.5 text-sm font-extrabold text-white"
+          >
+            <Share2 className="h-4 w-4" />
+            WhatsApp
+          </a>
           <button
             type="button"
             onClick={onClose}

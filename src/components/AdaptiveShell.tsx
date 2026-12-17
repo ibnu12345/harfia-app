@@ -19,6 +19,7 @@ import {
   Users,
   Sun,
   Moon,
+  HelpCircle,
 } from "lucide-react";
 import { isSoundMuted, setSoundMuted, playSoftChime } from "@/lib/audio";
 
@@ -36,6 +37,7 @@ interface AdaptiveShellProps {
   isGuest?: boolean;
   onOpenAuth?: () => void;
   onDownloadApp?: () => void;
+  onOpenHelp?: () => void;
   rightPanel?: React.ReactNode;
   children: React.ReactNode;
 }
@@ -71,6 +73,7 @@ export function AdaptiveShell({
   isGuest = true,
   onOpenAuth,
   onDownloadApp,
+  onOpenHelp,
   rightPanel,
   children,
 }: AdaptiveShellProps) {
@@ -227,6 +230,16 @@ export function AdaptiveShell({
             {theme === "night" ? <Moon className="h-3.5 w-3.5 text-[#F5B041]" /> : <Sun className="h-3.5 w-3.5 text-[#F5B041]" />}
             Tema: {theme === "cream" ? "Krem" : theme === "sepia" ? "Sepia" : "Malam"}
           </button>
+          {onOpenHelp && (
+            <button
+              type="button"
+              onClick={onOpenHelp}
+              className="mt-1.5 w-full cursor-pointer flex items-center justify-center gap-1.5 rounded-xl border border-[#E5E7E2] bg-white py-1.5 text-[11px] font-bold text-[#359681] hover:border-[#48B8A0]"
+            >
+              <HelpCircle className="h-3.5 w-3.5" />
+              Panduan Singkat
+            </button>
+          )}
         </div>
       </aside>
 
@@ -246,7 +259,17 @@ export function AdaptiveShell({
             <span className="text-lg font-extrabold text-[#359681]">Harfia</span>
           </div>
 
-          <div className="flex items-center gap-2 text-xs font-extrabold">
+          <div className="flex items-center gap-1.5 text-xs font-extrabold">
+            {onOpenHelp && (
+              <button
+                type="button"
+                onClick={onOpenHelp}
+                aria-label="Panduan singkat"
+                className="cursor-pointer rounded-xl border border-[#E5E7E2] bg-[#FAF9F6] p-1.5 text-[#359681]"
+              >
+                <HelpCircle className="h-3.5 w-3.5" />
+              </button>
+            )}
             <button
               type="button"
               onClick={cycleTheme}

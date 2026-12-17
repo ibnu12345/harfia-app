@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Image from "next/image";
-import { LogOut, ShieldCheck, Download, Pencil, Check, Copy, Award } from "lucide-react";
+import { LogOut, ShieldCheck, Download, Pencil, Check, Copy, Award, BarChart3, BookOpen, BookMarked, Sparkles, HeartHandshake } from "lucide-react";
 import { AdaptiveShell, NavTab } from "@/components/AdaptiveShell";
 import { BaVideoCard } from "@/components/BaVideoCard";
 import { DailyInspirationCard } from "@/components/DailyInspirationCard";
@@ -22,6 +22,9 @@ import { PrayerAdzanPanel } from "@/components/PrayerAdzanPanel";
 import { InstallAppModals, usePwaInstall } from "@/components/InstallAppPrompt";
 import { FriendsChatPanel } from "@/components/FriendsChatPanel";
 import { CertificateModal, CertificateData } from "@/components/CertificateModal";
+import { MushafReader } from "@/components/MushafReader";
+import { AsmaulHusnaPanel, ShortHadithPanel } from "@/components/AsmaulHadithPanel";
+import { SplashIntro, QuickTourModal, ProgressReportModal } from "@/components/SplashAndHelp";
 import { LevelUnit, TreasureChest, HARFIA_LEVELS } from "@/data/curriculum";
 import { TahfidzSurah } from "@/data/tahfidz";
 import { playSoftChime } from "@/lib/audio";
@@ -65,6 +68,10 @@ export default function HomePage() {
   const [copiedId, setCopiedId] = useState(false);
   const [certificate, setCertificate] = useState<CertificateData | null>(null);
   const [boostActive, setBoostActive] = useState(false);
+  const [learnSubTab, setLearnSubTab] = useState<"peta" | "asmaul" | "hadits">("peta");
+  const [quranSubTab, setQuranSubTab] = useState<"tahfidz" | "mushaf">("tahfidz");
+  const [showHelp, setShowHelp] = useState(false);
+  const [showReport, setShowReport] = useState(false);
   const pwaInstall = usePwaInstall();
 
   useEffect(() => {
@@ -406,9 +413,19 @@ export default function HomePage() {
       isGuest={profile.isGuest}
       onOpenAuth={() => setActiveTab("profil")}
       onDownloadApp={pwaInstall.triggerInstall}
+      onOpenHelp={() => setShowHelp(true)}
       rightPanel={gamificationWidget}
     >
+      <SplashIntro />
       <GlobalAudioBar />
+      <QuickTourModal open={showHelp} onClose={() => setShowHelp(false)} />
+      <ProgressReportModal
+        open={showReport}
+        profile={profile}
+        progress={progress}
+        accessories={profile.equippedAccessories}
+        onClose={() => setShowReport(false)}
+      />
       <InstallAppModals
         showInitialModal={pwaInstall.showInitialModal}
         showManualGuide={pwaInstall.showManualGuide}
@@ -459,22 +476,101 @@ export default function HomePage() {
 
             <DailyInspirationCard />
 
-            <LevelMap
-              progress={progress}
-              legendaryLevels={profile.legendaryLevels}
-              openedChests={openedChests}
-              onSelectLevel={(lvl) => setActiveLevel(lvl)}
-              onOpenChest={handleOpenChest}
-              onOpenMetode={() => setShowMetode(true)}
-              onPlacementUnlock={handlePlacementUnlock}
-            />
+            {/* Sub-Menu Belajar: Peta Level | 99 Asmaul Husna | Hadits Anak */}
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => setLearnSubTab("peta")}
+                className={`btn-harfia cursor-pointer inline-flex items-center gap-1.5 rounded-2xl border-2 px-4 py-2.5 text-xs font-extrabold ${
+                  learnSubTab === "peta"
+                    ? "bg-[#E7F7F3] border-[#48B8A0] text-[#2B8270]"
+                    : "bg-white border-[#E5E7E2] text-[#5E7671]"
+                }`}
+              >
+                <BookOpen className="h-4 w-4" />
+                Peta Level 1–8
+              </button>
+              <button
+                type="button"
+                onClick={() => setLearnSubTab("asmaul")}
+                className={`btn-harfia cursor-pointer inline-flex items-center gap-1.5 rounded-2xl border-2 px-4 py-2.5 text-xs font-extrabold ${
+                  learnSubTab === "asmaul"
+                    ? "bg-[#FEF5E4] border-[#F5B041] text-[#B9770E]"
+                    : "bg-white border-[#E5E7E2] text-[#5E7671]"
+                }`}
+              >
+                <Sparkles className="h-4 w-4" />
+                99 Asmaul Husna
+              </button>
+              <button
+                type="button"
+                onClick={() => setLearnSubTab("hadits")}
+                className={`btn-harfia cursor-pointer inline-flex items-center gap-1.5 rounded-2xl border-2 px-4 py-2.5 text-xs font-extrabold ${
+                  learnSubTab === "hadits"
+                    ? "bg-[#E7F7F3] border-[#48B8A0] text-[#2B8270]"
+                    : "bg-white border-[#E5E7E2] text-[#5E7671]"
+                }`}
+              >
+                <HeartHandshake className="h-4 w-4" />
+                Hadits Anak
+              </button>
+            </div>
+
+            {learnSubTab === "asmaul" ? (
+              <AsmaulHusnaPanel />
+            ) : learnSubTab === "hadits" ? (
+              <ShortHadithPanel />
+            ) : (
+              <LevelMap
+                progress={progress}
+                legendaryLevels={profile.legendaryLevels}
+                openedChests={openedChests}
+                onSelectLevel={(lvl) => setActiveLevel(lvl)}
+                onOpenChest={handleOpenChest}
+                onOpenMetode={() => setShowMetode(true)}
+                onPlacementUnlock={handlePlacementUnlock}
+              />
+            )}
           </div>
         )
       ) : activeTab === "tahfidz" ? (
-        <TahfidzMode
-          accessories={profile.equippedAccessories}
-          onCompleteSurah={handleCompleteSurah}
-        />
+        <div className="space-y-5">
+          <div className="grid grid-cols-2 gap-2.5">
+            <button
+              type="button"
+              onClick={() => setQuranSubTab("tahfidz")}
+              className={`btn-harfia cursor-pointer flex items-center justify-center gap-2 rounded-2xl border-2 py-3 text-xs sm:text-sm font-extrabold ${
+                quranSubTab === "tahfidz"
+                  ? "bg-[#E7F7F3] border-[#48B8A0] text-[#2B8270]"
+                  : "bg-white border-[#E5E7E2] text-[#5E7671]"
+              }`}
+            >
+              <BookMarked className="h-4 w-4" />
+              Mode Tahfidz (Susun)
+            </button>
+            <button
+              type="button"
+              onClick={() => setQuranSubTab("mushaf")}
+              className={`btn-harfia cursor-pointer flex items-center justify-center gap-2 rounded-2xl border-2 py-3 text-xs sm:text-sm font-extrabold ${
+                quranSubTab === "mushaf"
+                  ? "bg-[#FEF5E4] border-[#F5B041] text-[#B9770E]"
+                  : "bg-white border-[#E5E7E2] text-[#5E7671]"
+              }`}
+            >
+              <BookOpen className="h-4 w-4" />
+              Baca Mushaf &amp; Cari Ayat
+            </button>
+          </div>
+
+          {quranSubTab === "tahfidz" ? (
+            <TahfidzMode
+              accessories={profile.equippedAccessories}
+              onCompleteSurah={handleCompleteSurah}
+            />
+          ) : (
+            <MushafReader />
+          )}
+        </div>
       ) : activeTab === "latihan" ? (
         <PracticeArena
           accessories={profile.equippedAccessories}
@@ -653,6 +749,14 @@ export default function HomePage() {
                 >
                   <Award className="h-4 w-4" />
                   Sertifikat Saya
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowReport(true)}
+                  className="btn-harfia cursor-pointer inline-flex items-center gap-2 rounded-2xl border-2 border-[#48B8A0] bg-[#E7F7F3] px-5 py-3 text-sm font-extrabold text-[#2B8270]"
+                >
+                  <BarChart3 className="h-4 w-4" />
+                  Laporan Belajar
                 </button>
                 <button
                   type="button"
