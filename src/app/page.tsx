@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Image from "next/image";
-import { LogOut, ShieldCheck, Download, Pencil, Check } from "lucide-react";
+import { LogOut, ShieldCheck, Download, Pencil, Check, Copy } from "lucide-react";
 import { AdaptiveShell, NavTab } from "@/components/AdaptiveShell";
 import { BaVideoCard } from "@/components/BaVideoCard";
 import { DailyInspirationCard } from "@/components/DailyInspirationCard";
@@ -57,6 +57,9 @@ export default function HomePage() {
   const [rewardPopup, setRewardPopup] = useState<RewardPopupData | null>(null);
   const [editingName, setEditingName] = useState(false);
   const [nameInput, setNameInput] = useState("");
+  const [usernameInput, setUsernameInput] = useState("");
+  const [profileError, setProfileError] = useState<string | null>(null);
+  const [copiedId, setCopiedId] = useState(false);
   const pwaInstall = usePwaInstall();
 
   useEffect(() => {
@@ -244,12 +247,41 @@ export default function HomePage() {
 
   const handleSaveName = async (e: React.FormEvent) => {
     e.preventDefault();
-    const trimmed = nameInput.trim();
-    if (!trimmed) return;
-    const updated = await saveProfilePatch(profile, { displayName: trimmed });
-    setProfile(updated);
-    setEditingName(false);
-    playSoftChime("success");
+    setProfileError(null);
+    const trimmedName = nameInput.trim();
+    const cleanedUsername = usernameInput
+      .trim()
+      .toLowerCase()
+      .replace(/^@+/, "")
+      .replace(/[^a-z0-9_]/g, "");
+
+    if (!trimmedName) return;
+    if (cleanedUsername.length < 3) {
+      setProfileError("Username minimal 3 huruf/angka (hanya huruf kecil, angka, atau _).");
+      return;
+    }
+
+    try {
+      const updated = await saveProfilePatch(profile, {
+        displayName: trimmedName,
+        username: cleanedUsername,
+      });
+      setProfile(updated);
+      setEditingName(false);
+      playSoftChime("success");
+    } catch (err) {
+      setProfileError(
+        err instanceof Error ? err.message : "Username sudah dipakai, coba yang lain."
+      );
+    }
+  };
+
+  const handleCopyId = () => {
+    if (typeof navigator !== "undefined" && navigator.clipboard) {
+      navigator.clipboard.writeText(profile.harfiaCode).catch(() => {});
+      setCopiedId(true);
+      setTimeout(() => setCopiedId(false), 2000);
+    }
   };
 
   const gamificationWidget = (
@@ -399,46 +431,95 @@ export default function HomePage() {
                   <h2 className="text-2xl font-extrabold text-[#1F3A36]">
                     {profile.displayName}
                   </h2>
-                  <p className="text-sm text-[#5E7671] mt-1">
+                  <div className="mt-1 flex flex-wrap items-center justify-center sm:justify-start gap-2">
+                    <span className="rounded-xl bg-[#FAF9F6] border border-[#E5E7E2] px-2.5 py-0.5 text-xs font-extrabold text-[#359681]">
+                      @{profile.username}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={handleCopyId}
+                      className="cursor-pointer inline-flex items-center gap-1 rounded-xl bg-[#FEF5E4] border border-[#F5B041]/50 px-2.5 py-0.5 text-xs font-extrabold text-[#B9770E]"
+                      title="Klik untuk salin ID"
+                    >
+                      ID: {profile.harfiaCode}
+                      {copiedId ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
+                    </button>
+                  </div>
+                  <p className="text-sm text-[#5E7671] mt-1.5">
                     {profile.league} • {profile.xp} XP • {profile.gems} Permata
                   </p>
 
                   {editingName ? (
-                    <form onSubmit={handleSaveName} className="mt-3 flex flex-wrap items-center gap-2">
-                      <input
-                        type="text"
-                        value={nameInput}
-                        onChange={(e) => setNameInput(e.target.value)}
-                        placeholder="Nama baru..."
-                        maxLength={32}
-                        className="rounded-xl border-2 border-[#48B8A0] bg-[#FAF9F6] px-3 py-1.5 text-sm font-bold text-[#1F3A36] outline-none"
-                      />
-                      <button
-                        type="submit"
-                        className="cursor-pointer inline-flex items-center gap-1 rounded-xl bg-[#48B8A0] px-3 py-1.5 text-xs font-extrabold text-white"
-                      >
-                        <Check className="h-3.5 w-3.5" />
-                        Simpan
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setEditingName(false)}
-                        className="cursor-pointer rounded-xl border border-[#E5E7E2] px-3 py-1.5 text-xs font-bold text-[#5E7671]"
-                      >
-                        Batal
-                      </button>
+                    <form onSubmit={handleSaveName} className="mt-3 space-y-2.5 max-w-sm">
+                      <div>
+                        <label className="block text-[11px] font-bold text-[#5E7671] mb-1">
+                          Nama Panggilan
+                        </label>
+                        <input
+                          type="text"
+                          value={nameInput}
+                          onChange={(e) => setNameInput(e.target.value)}
+                          placeholder="Nama panggilan..."
+                          maxLength={32}
+                          className="w-full rounded-xl border-2 border-[#48B8A0] bg-[#FAF9F6] px-3 py-1.5 text-sm font-bold text-[#1F3A36] outline-none"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-bold text-[#5E7671] mb-1">
+                          Username Unik (tanpa spasi, huruf kecil/angka/_)
+                        </label>
+                        <div className="flex items-center rounded-xl border-2 border-[#48B8A0] bg-[#FAF9F6] px-3 py-1.5">
+                          <span className="text-sm font-extrabold text-[#359681] mr-1">@</span>
+                          <input
+                            type="text"
+                            value={usernameInput}
+                            onChange={(e) =>
+                              setUsernameInput(
+                                e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, "")
+                              )
+                            }
+                            placeholder="username_kamu"
+                            maxLength={24}
+                            className="w-full bg-transparent text-sm font-bold text-[#1F3A36] outline-none"
+                          />
+                        </div>
+                      </div>
+                      {profileError && (
+                        <p className="text-xs font-bold text-[#B83B3B]">{profileError}</p>
+                      )}
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          type="submit"
+                          className="cursor-pointer inline-flex items-center gap-1 rounded-xl bg-[#48B8A0] px-3.5 py-1.5 text-xs font-extrabold text-white"
+                        >
+                          <Check className="h-3.5 w-3.5" />
+                          Simpan
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingName(false);
+                            setProfileError(null);
+                          }}
+                          className="cursor-pointer rounded-xl border border-[#E5E7E2] px-3.5 py-1.5 text-xs font-bold text-[#5E7671]"
+                        >
+                          Batal
+                        </button>
+                      </div>
                     </form>
                   ) : (
                     <button
                       type="button"
                       onClick={() => {
                         setNameInput(profile.displayName);
+                        setUsernameInput(profile.username);
+                        setProfileError(null);
                         setEditingName(true);
                       }}
                       className="mt-2.5 cursor-pointer inline-flex items-center gap-1.5 rounded-xl border border-[#E5E7E2] bg-[#FAF9F6] px-3 py-1.5 text-xs font-extrabold text-[#359681] hover:border-[#48B8A0]"
                     >
                       <Pencil className="h-3.5 w-3.5" />
-                      Ubah Nama Profil
+                      Ubah Nama &amp; Username
                     </button>
                   )}
                 </div>

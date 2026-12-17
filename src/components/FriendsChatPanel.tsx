@@ -19,6 +19,8 @@ import { playSoftChime } from "@/lib/audio";
 interface PublicUser {
   id: string;
   display_name: string;
+  username: string | null;
+  harfia_code: string | null;
   xp: number;
   league: string;
 }
@@ -130,12 +132,15 @@ export function FriendsChatPanel({ profile, onOpenAuth }: FriendsChatPanelProps)
 
     let query = supabase
       .from("harfia_profiles")
-      .select("id, display_name, xp, league")
+      .select("id, display_name, username, harfia_code, xp, league")
       .neq("id", profile.id)
       .limit(20);
 
-    if (searchQuery.trim()) {
-      query = query.ilike("display_name", `%${searchQuery.trim()}%`);
+    const q = searchQuery.trim().replace(/^@+/, "");
+    if (q) {
+      query = query.or(
+        `display_name.ilike.%${q}%,username.ilike.%${q}%,harfia_code.ilike.%${q}%`
+      );
     }
 
     const { data } = await query;
@@ -148,7 +153,7 @@ export function FriendsChatPanel({ profile, onOpenAuth }: FriendsChatPanelProps)
       if (!supabase) return;
       supabase
         .from("harfia_profiles")
-        .select("id, display_name, xp, league")
+        .select("id, display_name, username, harfia_code, xp, league")
         .neq("id", profile.id)
         .limit(20)
         .then(({ data }) => {
@@ -390,7 +395,7 @@ export function FriendsChatPanel({ profile, onOpenAuth }: FriendsChatPanelProps)
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Ketik nama teman..."
+                  placeholder="Cari nama, @username, atau ID (misal: HRF-A1B2)..."
                   className="w-full rounded-2xl border-2 border-[#E5E7E2] bg-[#FAF9F6] pl-10 pr-4 py-2.5 text-xs sm:text-sm font-semibold text-[#1F3A36] outline-none focus:border-[#48B8A0]"
                 />
               </div>
@@ -420,7 +425,7 @@ export function FriendsChatPanel({ profile, onOpenAuth }: FriendsChatPanelProps)
                           {u.display_name}
                         </p>
                         <p className="text-[11px] text-[#5E7671]">
-                          {u.league} • {u.xp} XP
+                          @{u.username ?? "harfia"} • {u.harfia_code ?? ""} • {u.xp} XP
                         </p>
                       </div>
                       {alreadyAdded ? (

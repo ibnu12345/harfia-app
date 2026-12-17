@@ -11,6 +11,8 @@ export interface LevelProgressItem {
 export interface HarfiaProfile {
   id: string;
   displayName: string;
+  username: string;
+  harfiaCode: string;
   xp: number;
   streak: number;
   streakFreeze: number;
@@ -29,6 +31,8 @@ const GUEST_CHESTS_KEY = "harfia_guest_chests_v1";
 export const DEFAULT_GUEST_PROFILE: HarfiaProfile = {
   id: "guest",
   displayName: "Tamu Harfia",
+  username: "tamu_harfia",
+  harfiaCode: "HRF-TAMU",
   xp: 20,
   streak: 1,
   streakFreeze: 1,
@@ -142,23 +146,34 @@ export async function fetchActiveProfile(): Promise<HarfiaProfile> {
       (user.user_metadata?.display_name as string | undefined) ||
       user.email?.split("@")[0] ||
       "Sahabat Harfia";
+    const shortId = user.id.replace(/-/g, "").slice(0, 4).toUpperCase();
+    const cleanBase = fallbackName.toLowerCase().replace(/[^a-z0-9]/g, "") || "harfia";
+    const fallbackUsername = `${cleanBase}_${shortId.toLowerCase()}`;
+    const fallbackCode = `HRF-${shortId}`;
 
     await supabase.from("harfia_profiles").upsert({
       id: user.id,
       display_name: fallbackName,
+      username: fallbackUsername,
+      harfia_code: fallbackCode,
     });
 
     return {
       ...DEFAULT_GUEST_PROFILE,
       id: user.id,
       displayName: fallbackName,
+      username: fallbackUsername,
+      harfiaCode: fallbackCode,
       isGuest: false,
     };
   }
 
+  const shortId = data.id.replace(/-/g, "").slice(0, 4).toUpperCase();
   return {
     id: data.id,
     displayName: data.display_name ?? "Sahabat Harfia",
+    username: data.username ?? `harfia_${shortId.toLowerCase()}`,
+    harfiaCode: data.harfia_code ?? `HRF-${shortId}`,
     xp: data.xp ?? 0,
     streak: data.streak ?? 1,
     streakFreeze: data.streak_freeze ?? 1,
@@ -192,10 +207,11 @@ export async function saveProfilePatch(
   const supabase = getSupabaseClient();
   if (!supabase) return updated;
 
-  await supabase
+  const { error } = await supabase
     .from("harfia_profiles")
     .update({
       display_name: updated.displayName,
+      username: updated.username,
       xp: updated.xp,
       streak: updated.streak,
       streak_freeze: updated.streakFreeze,
@@ -207,6 +223,13 @@ export async function saveProfilePatch(
       updated_at: new Date().toISOString(),
     })
     .eq("id", updated.id);
+
+  if (error) {
+    if (error.code === "23505") {
+      throw new Error("Username ini sudah dipakai orang lain. Coba username lain ya!");
+    }
+    throw new Error("Gagal menyimpan perubahan profil.");
+  }
 
   return updated;
 }
