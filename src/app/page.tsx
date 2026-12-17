@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Image from "next/image";
-import { LogOut, ShieldCheck, Download } from "lucide-react";
+import { LogOut, ShieldCheck, Download, Pencil, Check } from "lucide-react";
 import { AdaptiveShell, NavTab } from "@/components/AdaptiveShell";
 import { BaVideoCard } from "@/components/BaVideoCard";
 import { DailyInspirationCard } from "@/components/DailyInspirationCard";
@@ -20,6 +20,7 @@ import { RewardToastModal, RewardPopupData } from "@/components/RewardToastModal
 import { GlobalAudioBar } from "@/components/GlobalAudioBar";
 import { PrayerAdzanPanel } from "@/components/PrayerAdzanPanel";
 import { InstallAppModals, usePwaInstall } from "@/components/InstallAppPrompt";
+import { FriendsChatPanel } from "@/components/FriendsChatPanel";
 import { LevelUnit, TreasureChest, HARFIA_LEVELS } from "@/data/curriculum";
 import { TahfidzSurah } from "@/data/tahfidz";
 import { playSoftChime } from "@/lib/audio";
@@ -54,6 +55,8 @@ export default function HomePage() {
   const [activeLevel, setActiveLevel] = useState<LevelUnit | null>(null);
   const [showMetode, setShowMetode] = useState(false);
   const [rewardPopup, setRewardPopup] = useState<RewardPopupData | null>(null);
+  const [editingName, setEditingName] = useState(false);
+  const [nameInput, setNameInput] = useState("");
   const pwaInstall = usePwaInstall();
 
   useEffect(() => {
@@ -239,6 +242,16 @@ export default function HomePage() {
     setProgress(guestProg);
   };
 
+  const handleSaveName = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = nameInput.trim();
+    if (!trimmed) return;
+    const updated = await saveProfilePatch(profile, { displayName: trimmed });
+    setProfile(updated);
+    setEditingName(false);
+    playSoftChime("success");
+  };
+
   const gamificationWidget = (
     <GamificationPanel
       displayName={profile.displayName}
@@ -343,6 +356,11 @@ export default function HomePage() {
           accessories={profile.equippedAccessories}
           onReward={handleEarnReward}
         />
+      ) : activeTab === "teman" ? (
+        <FriendsChatPanel
+          profile={profile}
+          onOpenAuth={() => setActiveTab("profil")}
+        />
       ) : activeTab === "kostum" ? (
         <CostumeWardrobe
           gems={profile.gems}
@@ -384,6 +402,45 @@ export default function HomePage() {
                   <p className="text-sm text-[#5E7671] mt-1">
                     {profile.league} • {profile.xp} XP • {profile.gems} Permata
                   </p>
+
+                  {editingName ? (
+                    <form onSubmit={handleSaveName} className="mt-3 flex flex-wrap items-center gap-2">
+                      <input
+                        type="text"
+                        value={nameInput}
+                        onChange={(e) => setNameInput(e.target.value)}
+                        placeholder="Nama baru..."
+                        maxLength={32}
+                        className="rounded-xl border-2 border-[#48B8A0] bg-[#FAF9F6] px-3 py-1.5 text-sm font-bold text-[#1F3A36] outline-none"
+                      />
+                      <button
+                        type="submit"
+                        className="cursor-pointer inline-flex items-center gap-1 rounded-xl bg-[#48B8A0] px-3 py-1.5 text-xs font-extrabold text-white"
+                      >
+                        <Check className="h-3.5 w-3.5" />
+                        Simpan
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setEditingName(false)}
+                        className="cursor-pointer rounded-xl border border-[#E5E7E2] px-3 py-1.5 text-xs font-bold text-[#5E7671]"
+                      >
+                        Batal
+                      </button>
+                    </form>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setNameInput(profile.displayName);
+                        setEditingName(true);
+                      }}
+                      className="mt-2.5 cursor-pointer inline-flex items-center gap-1.5 rounded-xl border border-[#E5E7E2] bg-[#FAF9F6] px-3 py-1.5 text-xs font-extrabold text-[#359681] hover:border-[#48B8A0]"
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                      Ubah Nama Profil
+                    </button>
+                  )}
                 </div>
               </div>
 

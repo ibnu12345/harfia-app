@@ -16,10 +16,11 @@ import {
   VolumeX,
   Clock,
   Download,
+  Users,
 } from "lucide-react";
 import { isSoundMuted, setSoundMuted, playSoftChime } from "@/lib/audio";
 
-export type NavTab = "belajar" | "tahfidz" | "latihan" | "sholat" | "game" | "kostum" | "profil";
+export type NavTab = "belajar" | "tahfidz" | "latihan" | "sholat" | "game" | "teman" | "kostum" | "profil";
 
 interface AdaptiveShellProps {
   activeTab: NavTab;
@@ -43,6 +44,7 @@ const NAV_ITEMS: { id: NavTab; label: string; icon: React.ComponentType<{ classN
   { id: "latihan", label: "Latihan", icon: Target },
   { id: "sholat", label: "Sholat", icon: Clock },
   { id: "game", label: "Game", icon: Gamepad2 },
+  { id: "teman", label: "Teman", icon: Users },
   { id: "kostum", label: "Kostum", icon: Shirt },
   { id: "profil", label: "Profil", icon: User },
 ];
