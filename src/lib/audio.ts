@@ -1,9 +1,53 @@
 "use client";
 
 /**
- * Helper audio 100% gratis menggunakan Web Speech API (untuk pelafalan Arab 0.75x / 1x)
- * dan Web Audio API (untuk efek suara ceria lembut tanpa file MP3 eksternal).
+ * Helper audio 100% gratis:
+ * 1. Memutar audio MP3 Qari asli (dari EQuran.id v2 / Al-Quran Cloud CDN) dengan kecepatan 0.75x / 1x.
+ * 2. Fallback ke Web Speech API (ar-SA) untuk huruf/potongan kata pendek.
+ * 3. Web Audio API untuk efek suara ceria lembut.
  */
+
+let activeAudioElement: HTMLAudioElement | null = null;
+
+export function stopActiveAudio(): void {
+  if (activeAudioElement) {
+    activeAudioElement.pause();
+    activeAudioElement.currentTime = 0;
+    activeAudioElement = null;
+  }
+  if (typeof window !== "undefined" && "speechSynthesis" in window) {
+    try {
+      window.speechSynthesis.cancel();
+    } catch {
+      // Abaikan
+    }
+  }
+}
+
+export function playQariAudio(
+  url: string | undefined,
+  fallbackText: string,
+  rate: 0.75 | 1 = 1
+): void {
+  if (typeof window === "undefined") return;
+  stopActiveAudio();
+
+  if (url) {
+    try {
+      const audio = new Audio(url);
+      audio.playbackRate = rate;
+      activeAudioElement = audio;
+      audio.play().catch(() => {
+        speakArabic(fallbackText, rate);
+      });
+      return;
+    } catch {
+      // Lanjut ke fallback speechSynthesis
+    }
+  }
+
+  speakArabic(fallbackText, rate);
+}
 
 export function speakArabic(text: string, rate: 0.75 | 1 = 1): void {
   if (typeof window === "undefined") return;
@@ -58,9 +102,9 @@ export function playSoftChime(type: "success" | "encourage" | "chest" | "tap"): 
     };
 
     if (type === "success") {
-      playNote(523.25, 0, 0.14); // C5
-      playNote(659.25, 0.1, 0.16); // E5
-      playNote(783.99, 0.2, 0.26); // G5
+      playNote(523.25, 0, 0.14);
+      playNote(659.25, 0.1, 0.16);
+      playNote(783.99, 0.2, 0.26);
     } else if (type === "chest") {
       playNote(587.33, 0, 0.12);
       playNote(739.99, 0.09, 0.12);
@@ -73,6 +117,6 @@ export function playSoftChime(type: "success" | "encourage" | "chest" | "tap"): 
       playNote(520, 0, 0.08, 0.06);
     }
   } catch {
-    // Abaikan jika audio context diblokir browser sebelum interaksi
+    // Abaikan jika audio context diblokir browser
   }
 }

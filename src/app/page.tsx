@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import { LogOut, ShieldCheck, Gift, X } from "lucide-react";
 import { AdaptiveShell, NavTab } from "@/components/AdaptiveShell";
 import { BaVideoCard } from "@/components/BaVideoCard";
+import { DailyInspirationCard } from "@/components/DailyInspirationCard";
 import { BaMascot, BaAccessories } from "@/components/BaMascot";
 import { AuthPanel } from "@/components/AuthPanel";
 import { LevelMap } from "@/components/LevelMap";
@@ -271,6 +272,8 @@ export default function HomePage() {
               greetingTitle={`Assalamu'alaikum, ${profile.displayName}! 👋`}
               greetingSubtitle="Pilih level di Peta Petualangan atau buka Mode Tahfidz untuk menyusun ayat!"
             />
+
+            <DailyInspirationCard />
 
             {chestBanner && (
               <div className="rounded-3xl border-2 border-[#F5B041] bg-[#FEF5E4] p-4 flex items-center justify-between gap-3">

@@ -1,7 +1,9 @@
 export interface TahfidzVerse {
   number: number;
   arabic: string;
+  latin?: string;
   translation: string;
+  audioUrl?: string;
   words: string[];
 }
 
@@ -12,6 +14,7 @@ export interface TahfidzSurah {
   meaning: string;
   xpReward: number;
   badgeName: string;
+  fullAudioUrl?: string;
   verses: TahfidzVerse[];
 }
 

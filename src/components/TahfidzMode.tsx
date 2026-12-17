@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import { TAHFIDZ_SURAHS, TahfidzSurah } from "@/data/tahfidz";
 import { ALL_114_SURAHS, SurahMeta } from "@/data/surah-list";
-import { speakArabic, playSoftChime } from "@/lib/audio";
+import { speakArabic, playQariAudio, playSoftChime } from "@/lib/audio";
 import { BaMascot, BaAccessories } from "@/components/BaMascot";
 
 type Difficulty = "pemula" | "menengah" | "hafidz";
@@ -125,6 +125,47 @@ export function TahfidzMode({ accessories, onCompleteSurah }: TahfidzModeProps) 
 
     setLoadingSurah(true);
     try {
+      // Utama: EQuran.id API v2 (Resmi Kemenag RI: Arab, Latin, Terjemahan, Audio Qari per ayat & full)
+      const eqRes = await fetch(`https://equran.id/api/v2/surat/${meta.number}`);
+      if (eqRes.ok) {
+        const eqJson = await eqRes.json();
+        const d = eqJson?.data;
+        if (d?.ayat?.length) {
+          const loaded: TahfidzSurah = {
+            id: `surah-${meta.number}`,
+            name: d.namaLatin ?? meta.name,
+            arabicName: `سُورَةُ ${d.nama ?? meta.arabicName}`,
+            meaning: `${d.arti ?? ""} • ${d.jumlahAyat ?? meta.versesCount} Ayat`,
+            xpReward: Math.min(200, Math.max(45, meta.versesCount * 5)),
+            badgeName: `Penghafal ${d.namaLatin ?? meta.name}`,
+            fullAudioUrl: d.audioFull?.["05"] || d.audioFull?.["01"],
+            verses: d.ayat.map(
+              (a: {
+                nomorAyat: number;
+                teksArab: string;
+                teksLatin?: string;
+                teksIndonesia?: string;
+                audio?: Record<string, string>;
+              }) => {
+                const cleanText = a.teksArab.trim();
+                return {
+                  number: a.nomorAyat,
+                  arabic: cleanText,
+                  latin: a.teksLatin,
+                  translation: a.teksIndonesia ?? "",
+                  audioUrl: a.audio?.["05"] || a.audio?.["01"],
+                  words: cleanText.split(/\s+/).filter(Boolean),
+                };
+              }
+            ),
+          };
+          SURAH_CACHE[meta.number] = loaded;
+          startSurah(loaded);
+          return;
+        }
+      }
+
+      // Cadangan: Al-Quran Cloud API
       const res = await fetch(
         `https://api.alquran.cloud/v1/surah/${meta.number}/editions/quran-uthmani,id.indonesian`
       );
@@ -142,12 +183,13 @@ export function TahfidzMode({ accessories, onCompleteSurah }: TahfidzModeProps) 
         xpReward: Math.min(200, Math.max(45, meta.versesCount * 5)),
         badgeName: `Penghafal ${meta.name}`,
         verses: arEdition.ayahs.map(
-          (ayah: { numberInSurah: number; text: string }, idx: number) => {
+          (ayah: { number: number; numberInSurah: number; text: string }, idx: number) => {
             const cleanText = ayah.text.trim();
             return {
               number: ayah.numberInSurah,
               arabic: cleanText,
               translation: idEdition?.ayahs?.[idx]?.text ?? "",
+              audioUrl: `https://cdn.islamic.network/quran/audio/128/ar.alafasy/${ayah.number}.mp3`,
               words: cleanText.split(/\s+/).filter(Boolean),
             };
           }
@@ -381,7 +423,9 @@ export function TahfidzMode({ accessories, onCompleteSurah }: TahfidzModeProps) 
             </h3>
             <button
               type="button"
-              onClick={() => speakArabic(fullArabic, audioRate)}
+              onClick={() =>
+                playQariAudio(selectedSurah.fullAudioUrl, fullArabic, audioRate)
+              }
               className="cursor-pointer inline-flex items-center gap-1.5 rounded-xl bg-[#48B8A0] px-3.5 py-2 text-xs font-extrabold text-white"
             >
               <Volume2 className="h-4 w-4" />
@@ -456,11 +500,14 @@ export function TahfidzMode({ accessories, onCompleteSurah }: TahfidzModeProps) 
             <div className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={() => currentVerse && speakArabic(currentVerse.arabic, audioRate)}
+                onClick={() =>
+                  currentVerse &&
+                  playQariAudio(currentVerse.audioUrl, currentVerse.arabic, audioRate)
+                }
                 className="cursor-pointer inline-flex items-center gap-1.5 rounded-xl bg-[#E7F7F3] px-3 py-1.5 text-xs font-extrabold text-[#2B8270]"
               >
                 <Volume2 className="h-4 w-4" />
-                Dengar Ayat ({audioRate}x)
+                Dengar Qari ({audioRate}x)
               </button>
               <button
                 type="button"
@@ -517,9 +564,14 @@ export function TahfidzMode({ accessories, onCompleteSurah }: TahfidzModeProps) 
         </div>
 
         {currentVerse?.translation && (
-          <p className="text-xs text-center text-[#5E7671] italic">
-            Artinya: &ldquo;{currentVerse.translation}&rdquo;
-          </p>
+          <div className="text-center space-y-0.5">
+            {currentVerse.latin && difficulty === "pemula" && (
+              <p className="text-xs font-bold text-[#359681]">{currentVerse.latin}</p>
+            )}
+            <p className="text-xs text-[#5E7671] italic">
+              Artinya: &ldquo;{currentVerse.translation}&rdquo;
+            </p>
+          </div>
         )}
 
         <div dir="rtl" className="flex flex-wrap items-center justify-center gap-2.5 pt-2">

@@ -60,9 +60,9 @@ export function AdaptiveShell({
   children,
 }: AdaptiveShellProps) {
   return (
-    <div className="min-h-screen bg-[#FAF9F6] text-[#1F3A36] flex flex-col md:flex-row">
-      {/* LEFT SIDEBAR NAVIGATION (Tablet & Desktop) */}
-      <aside className="hidden md:flex md:w-20 lg:w-64 shrink-0 flex-col border-r-2 border-[#E5E7E2] bg-white px-3 lg:px-4 py-6 sticky top-0 h-screen justify-between">
+    <div className="min-h-[100dvh] w-full overflow-x-hidden bg-[#FAF9F6] text-[#1F3A36] flex flex-col md:flex-row">
+      {/* LEFT SIDEBAR NAVIGATION (Tablet & Desktop, Portrait & Landscape) */}
+      <aside className="hidden md:flex md:w-20 lg:w-64 shrink-0 flex-col border-r-2 border-[#E5E7E2] bg-white px-3 lg:px-4 py-5 sticky top-0 h-[100dvh] overflow-y-auto justify-between">
         <div>
           {/* Brand Logo */}
           <div className="flex items-center gap-3 px-2 mb-8 justify-center lg:justify-start">
@@ -188,10 +188,10 @@ export function AdaptiveShell({
         </div>
       </div>
 
-      {/* MOBILE BOTTOM NAVIGATION BAR */}
+      {/* MOBILE BOTTOM NAVIGATION BAR (Adaptif Portrait & Landscape) */}
       <nav
         aria-label="Navigasi Bawah"
-        className="md:hidden fixed bottom-0 inset-x-0 z-30 border-t-2 border-[#E5E7E2] bg-white/95 backdrop-blur px-2 py-1.5 flex items-center justify-around"
+        className="md:hidden fixed bottom-0 inset-x-0 z-30 border-t-2 border-[#E5E7E2] bg-white/95 backdrop-blur px-1.5 py-1 flex items-center justify-around safe-area-bottom"
       >
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon;
@@ -201,12 +201,12 @@ export function AdaptiveShell({
               key={item.id}
               type="button"
               onClick={() => onSelectTab(item.id)}
-              className={`flex flex-col items-center justify-center min-w-[60px] min-h-[50px] rounded-2xl px-2 py-1 text-[11px] font-bold transition-colors ${
+              className={`flex flex-col items-center justify-center min-w-[48px] flex-1 max-w-[84px] min-h-[46px] rounded-2xl px-1 py-1 text-[10px] sm:text-[11px] font-bold transition-colors ${
                 isActive ? "text-[#359681] bg-[#E7F7F3]" : "text-[#5E7671]"
               }`}
             >
               <Icon className={`h-5 w-5 mb-0.5 ${isActive ? "text-[#48B8A0]" : ""}`} />
-              <span>{item.label}</span>
+              <span className="truncate max-w-full">{item.label}</span>
             </button>
           );
         })}
