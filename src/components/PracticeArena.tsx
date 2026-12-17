@@ -89,7 +89,7 @@ export function PracticeArena({
       setBestCombo((b) => Math.max(b, nextCombo));
       setEarnedSessionXp((x) => x + bonus);
       setAnswerState("correct");
-      playSoftChime(nextCombo >= 3 ? "chest" : "success");
+      playSoftChime(nextCombo >= 3 ? "combo" : "success");
       onEarnXp(bonus);
     } else {
       setCombo(0);

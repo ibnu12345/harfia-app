@@ -2,12 +2,23 @@
 
 /**
  * Helper audio 100% gratis:
- * 1. Memutar audio MP3 Qari asli (dari EQuran.id v2 / Al-Quran Cloud CDN) dengan kecepatan 0.75x / 1x.
- * 2. Fallback ke Web Speech API (ar-SA) untuk huruf/potongan kata pendek.
- * 3. Web Audio API untuk efek suara ceria lembut.
+ * 1. Memutar audio MP3 Qari asli (EQuran.id v2 / Al-Quran Cloud) dengan kecepatan 0.75x / 1x.
+ * 2. Fallback ke Web Speech API (ar-SA).
+ * 3. Web Audio API untuk efek suara notifikasi ceria & lembut (dengan tombol mute/unmute).
  */
 
+const SOUND_MUTE_KEY = "harfia_sound_muted_v1";
 let activeAudioElement: HTMLAudioElement | null = null;
+
+export function isSoundMuted(): boolean {
+  if (typeof window === "undefined") return false;
+  return window.localStorage.getItem(SOUND_MUTE_KEY) === "true";
+}
+
+export function setSoundMuted(muted: boolean): void {
+  if (typeof window === "undefined") return;
+  window.localStorage.setItem(SOUND_MUTE_KEY, muted ? "true" : "false");
+}
 
 export function stopActiveAudio(): void {
   if (activeAudioElement) {
@@ -42,7 +53,7 @@ export function playQariAudio(
       });
       return;
     } catch {
-      // Lanjut ke fallback speechSynthesis
+      // Lanjut ke fallback
     }
   }
 
@@ -69,15 +80,17 @@ export function speakArabic(text: string, rate: 0.75 | 1 = 1): void {
       window.speechSynthesis.speak(utterance);
       return;
     } catch {
-      // Fallback ke nada lembut jika speechSynthesis gagal
+      // Fallback ke nada lembut
     }
   }
 
   playSoftChime("tap");
 }
 
-export function playSoftChime(type: "success" | "encourage" | "chest" | "tap"): void {
-  if (typeof window === "undefined") return;
+export function playSoftChime(
+  type: "success" | "encourage" | "chest" | "tap" | "levelUp" | "combo"
+): void {
+  if (typeof window === "undefined" || isSoundMuted()) return;
   const AudioCtx =
     window.AudioContext ||
     (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
@@ -87,13 +100,19 @@ export function playSoftChime(type: "success" | "encourage" | "chest" | "tap"): 
     const ctx = new AudioCtx();
     const now = ctx.currentTime;
 
-    const playNote = (freq: number, start: number, duration: number, gainVal = 0.12) => {
+    const playTone = (
+      freq: number,
+      start: number,
+      duration: number,
+      gainVal = 0.12,
+      wave: OscillatorType = "sine"
+    ) => {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
-      osc.type = "sine";
+      osc.type = wave;
       osc.frequency.setValueAtTime(freq, now + start);
       gain.gain.setValueAtTime(0.001, now + start);
-      gain.gain.exponentialRampToValueAtTime(gainVal, now + start + 0.02);
+      gain.gain.exponentialRampToValueAtTime(gainVal, now + start + 0.018);
       gain.gain.exponentialRampToValueAtTime(0.001, now + start + duration);
       osc.connect(gain);
       gain.connect(ctx.destination);
@@ -102,21 +121,30 @@ export function playSoftChime(type: "success" | "encourage" | "chest" | "tap"): 
     };
 
     if (type === "success") {
-      playNote(523.25, 0, 0.14);
-      playNote(659.25, 0.1, 0.16);
-      playNote(783.99, 0.2, 0.26);
+      playTone(523.25, 0, 0.14, 0.12, "triangle"); // C5
+      playTone(659.25, 0.09, 0.16, 0.12, "triangle"); // E5
+      playTone(783.99, 0.18, 0.28, 0.14, "sine"); // G5
+    } else if (type === "combo") {
+      playTone(659.25, 0, 0.1, 0.11, "triangle");
+      playTone(880, 0.08, 0.12, 0.12, "triangle");
+      playTone(1046.5, 0.16, 0.24, 0.14, "sine");
     } else if (type === "chest") {
-      playNote(587.33, 0, 0.12);
-      playNote(739.99, 0.09, 0.12);
-      playNote(880, 0.18, 0.16);
-      playNote(1174.66, 0.28, 0.35);
+      playTone(587.33, 0, 0.12, 0.11, "triangle");
+      playTone(739.99, 0.09, 0.12, 0.12, "triangle");
+      playTone(880, 0.18, 0.15, 0.13, "sine");
+      playTone(1174.66, 0.27, 0.36, 0.14, "sine");
+    } else if (type === "levelUp") {
+      playTone(523.25, 0, 0.12, 0.12, "triangle");
+      playTone(659.25, 0.1, 0.12, 0.12, "triangle");
+      playTone(783.99, 0.2, 0.14, 0.13, "triangle");
+      playTone(1046.5, 0.32, 0.42, 0.15, "sine");
     } else if (type === "encourage") {
-      playNote(392, 0, 0.16, 0.09);
-      playNote(349.23, 0.14, 0.22, 0.09);
+      playTone(392, 0, 0.16, 0.08, "sine");
+      playTone(349.23, 0.14, 0.22, 0.08, "sine");
     } else {
-      playNote(520, 0, 0.08, 0.06);
+      playTone(580, 0, 0.06, 0.05, "sine");
     }
   } catch {
-    // Abaikan jika audio context diblokir browser
+    // Abaikan jika browser belum mengizinkan audio
   }
 }

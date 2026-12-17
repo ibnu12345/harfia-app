@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { LogOut, ShieldCheck, Gift, X } from "lucide-react";
+import { LogOut, ShieldCheck } from "lucide-react";
 import { AdaptiveShell, NavTab } from "@/components/AdaptiveShell";
 import { BaVideoCard } from "@/components/BaVideoCard";
 import { DailyInspirationCard } from "@/components/DailyInspirationCard";
@@ -15,6 +15,7 @@ import { PracticeArena } from "@/components/PracticeArena";
 import { MiniGameArena } from "@/components/MiniGameArena";
 import { CostumeWardrobe } from "@/components/CostumeWardrobe";
 import { GamificationPanel } from "@/components/GamificationPanel";
+import { RewardToastModal, RewardPopupData } from "@/components/RewardToastModal";
 import { LevelUnit, TreasureChest, HARFIA_LEVELS } from "@/data/curriculum";
 import { TahfidzSurah } from "@/data/tahfidz";
 import { playSoftChime } from "@/lib/audio";
@@ -48,7 +49,7 @@ export default function HomePage() {
   const [openedChests, setOpenedChests] = useState<string[]>([]);
   const [activeLevel, setActiveLevel] = useState<LevelUnit | null>(null);
   const [showMetode, setShowMetode] = useState(false);
-  const [chestBanner, setChestBanner] = useState<string | null>(null);
+  const [rewardPopup, setRewardPopup] = useState<RewardPopupData | null>(null);
 
   useEffect(() => {
     let mounted = true;
@@ -97,6 +98,12 @@ export default function HomePage() {
       league: computeLeague(nextXp),
     });
     setProfile(updated);
+    playSoftChime("levelUp");
+    setRewardPopup({
+      title: `Level ${level.id} Selesai!`,
+      subtitle: `Kamu mendapatkan +${level.xpReward} XP dan membuka langkah belajar berikutnya.`,
+      badgeText: `+${level.xpReward} XP • ${updated.league}`,
+    });
   };
 
   const handleOpenChest = async (chest: TreasureChest) => {
@@ -121,11 +128,13 @@ export default function HomePage() {
     });
     setProfile(updated);
 
-    setChestBanner(
-      `Selamat! Kamu mendapat +${chest.gemsReward} Permata${
+    setRewardPopup({
+      title: `Harta Karun Terbuka!`,
+      subtitle: `Kamu mendapat +${chest.gemsReward} Permata${
         chest.accessoryUnlock ? ` & Kostum "${chest.accessoryUnlock.label}" untuk Maskot Ba!` : "!"
-      }`
-    );
+      }`,
+      badgeText: `+${chest.gemsReward} Permata 💎`,
+    });
   };
 
   const handlePlacementUnlock = async (unlockUpToLevel: number) => {
@@ -257,6 +266,11 @@ export default function HomePage() {
       rightPanel={gamificationWidget}
     >
       <MetodeModal open={showMetode} onClose={() => setShowMetode(false)} />
+      <RewardToastModal
+        data={rewardPopup}
+        accessories={profile.equippedAccessories}
+        onClose={() => setRewardPopup(null)}
+      />
 
       {activeTab === "belajar" ? (
         activeLevel ? (
@@ -274,25 +288,6 @@ export default function HomePage() {
             />
 
             <DailyInspirationCard />
-
-            {chestBanner && (
-              <div className="rounded-3xl border-2 border-[#F5B041] bg-[#FEF5E4] p-4 flex items-center justify-between gap-3">
-                <div className="flex items-center gap-3">
-                  <Gift className="h-6 w-6 text-[#F5B041] shrink-0" />
-                  <p className="text-xs sm:text-sm font-extrabold text-[#9A640A]">
-                    {chestBanner}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setChestBanner(null)}
-                  aria-label="Tutup pemberitahuan"
-                  className="cursor-pointer rounded-xl p-1 text-[#9A640A]"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
-            )}
 
             <LevelMap
               progress={progress}

@@ -12,7 +12,10 @@ import {
   Heart,
   Gem,
   Target,
+  Volume2,
+  VolumeX,
 } from "lucide-react";
+import { isSoundMuted, setSoundMuted, playSoftChime } from "@/lib/audio";
 
 export type NavTab = "belajar" | "tahfidz" | "latihan" | "game" | "kostum" | "profil";
 
@@ -59,6 +62,19 @@ export function AdaptiveShell({
   rightPanel,
   children,
 }: AdaptiveShellProps) {
+  const [muted, setMuted] = React.useState(false);
+
+  React.useEffect(() => {
+    setMuted(isSoundMuted());
+  }, []);
+
+  const toggleSound = () => {
+    const next = !muted;
+    setMuted(next);
+    setSoundMuted(next);
+    if (!next) playSoftChime("tap");
+  };
+
   return (
     <div className="min-h-[100dvh] w-full overflow-x-hidden bg-[#FAF9F6] text-[#1F3A36] flex flex-col md:flex-row">
       {/* LEFT SIDEBAR NAVIGATION (Tablet & Desktop, Portrait & Landscape) */}
@@ -90,7 +106,20 @@ export function AdaptiveShell({
             {NAV_ITEMS.map((item) => {
               const Icon = item.icon;
               const isActive = activeTab === item.id;
-              return (
+              const [muted, setMuted] = React.useState(false);
+
+  React.useEffect(() => {
+    setMuted(isSoundMuted());
+  }, []);
+
+  const toggleSound = () => {
+    const next = !muted;
+    setMuted(next);
+    setSoundMuted(next);
+    if (!next) playSoftChime("tap");
+  };
+
+  return (
                 <button
                   key={item.id}
                   type="button"
@@ -139,6 +168,14 @@ export function AdaptiveShell({
               Masuk / Daftar Gratis
             </button>
           )}
+          <button
+            type="button"
+            onClick={toggleSound}
+            className="mt-2 w-full cursor-pointer flex items-center justify-center gap-1.5 rounded-xl border border-[#E5E7E2] bg-white py-1.5 text-[11px] font-bold text-[#5E7671] hover:border-[#48B8A0]"
+          >
+            {muted ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5 text-[#48B8A0]" />}
+            {muted ? "Suara Efek: Mati" : "Suara Efek: Nyala"}
+          </button>
         </div>
       </aside>
 
@@ -157,7 +194,15 @@ export function AdaptiveShell({
           <span className="text-lg font-extrabold text-[#359681]">Harfia</span>
         </div>
 
-        <div className="flex items-center gap-3 text-xs font-extrabold">
+        <div className="flex items-center gap-2.5 text-xs font-extrabold">
+          <button
+            type="button"
+            onClick={toggleSound}
+            aria-label={muted ? "Nyalakan suara efek" : "Matikan suara efek"}
+            className="cursor-pointer rounded-xl border border-[#E5E7E2] bg-[#FAF9F6] p-1.5 text-[#5E7671]"
+          >
+            {muted ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5 text-[#48B8A0]" />}
+          </button>
           <span className="flex items-center gap-1 text-[#D48E1D]" title="Jejak Mengaji (Streak)">
             <Flame className="h-4 w-4 fill-[#F5B041] text-[#F5B041]" />
             {streak}
@@ -196,7 +241,20 @@ export function AdaptiveShell({
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon;
           const isActive = activeTab === item.id;
-          return (
+          const [muted, setMuted] = React.useState(false);
+
+  React.useEffect(() => {
+    setMuted(isSoundMuted());
+  }, []);
+
+  const toggleSound = () => {
+    const next = !muted;
+    setMuted(next);
+    setSoundMuted(next);
+    if (!next) playSoftChime("tap");
+  };
+
+  return (
             <button
               key={item.id}
               type="button"
