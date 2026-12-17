@@ -112,23 +112,23 @@ export function AdaptiveShell({
   };
 
   return (
-    <div className="min-h-[100dvh] w-full overflow-x-hidden bg-[#FAF9F6] text-[#1F3A36] flex flex-col md:flex-row">
-      {/* LEFT SIDEBAR NAVIGATION (Tablet & Desktop, Portrait & Landscape) */}
-      <aside className="hidden md:flex md:w-20 lg:w-64 shrink-0 flex-col border-r-2 border-[#E5E7E2] bg-white px-3 lg:px-4 py-5 sticky top-0 h-[100dvh] overflow-y-auto justify-between">
+    <div className="min-h-[100dvh] w-full overflow-x-clip bg-[#FAF9F6] text-[#1F3A36] flex flex-col md:flex-row">
+      {/* LEFT SIDEBAR NAVIGATION (Tetap diam di kiri pada Tablet & Desktop) */}
+      <aside className="hidden md:flex md:fixed md:inset-y-0 md:left-0 md:w-20 lg:w-64 z-20 flex-col border-r-2 border-[#E5E7E2] bg-white px-3 lg:px-4 py-4 overflow-y-auto justify-between">
         <div>
           {/* Brand Logo */}
-          <div className="flex items-center gap-3 px-2 mb-8 justify-center lg:justify-start">
-            <div className="relative h-11 w-11 shrink-0 overflow-hidden rounded-2xl border-2 border-[#48B8A0]/40 shadow-sm">
+          <div className="flex items-center gap-3 px-2 mb-5 justify-center lg:justify-start">
+            <div className="relative h-10 w-10 shrink-0 overflow-hidden rounded-2xl border-2 border-[#48B8A0]/40 shadow-sm">
               <Image
                 src="/icons/icon-192x192.png"
                 alt="Logo Harfia"
                 fill
                 className="object-cover"
-                sizes="44px"
+                sizes="40px"
               />
             </div>
             <div className="hidden lg:block">
-              <span className="text-2xl font-extrabold tracking-tight text-[#359681]">
+              <span className="text-xl font-extrabold tracking-tight text-[#359681]">
                 Harfia
               </span>
               <p className="text-[11px] font-semibold text-[#5E7671] -mt-0.5">
@@ -138,35 +138,22 @@ export function AdaptiveShell({
           </div>
 
           {/* Nav Links */}
-          <nav className="space-y-2" aria-label="Menu Utama">
+          <nav className="space-y-1" aria-label="Menu Utama">
             {NAV_ITEMS.map((item) => {
               const Icon = item.icon;
               const isActive = activeTab === item.id;
-              const [muted, setMuted] = React.useState(false);
-
-  React.useEffect(() => {
-    setMuted(isSoundMuted());
-  }, []);
-
-  const toggleSound = () => {
-    const next = !muted;
-    setMuted(next);
-    setSoundMuted(next);
-    if (!next) playSoftChime("tap");
-  };
-
-  return (
+              return (
                 <button
                   key={item.id}
                   type="button"
                   onClick={() => onSelectTab(item.id)}
-                  className={`w-full flex items-center gap-3.5 rounded-2xl px-3.5 py-3.5 font-bold text-sm transition-all cursor-pointer justify-center lg:justify-start ${
+                  className={`w-full flex items-center gap-3 rounded-2xl px-3 py-2.5 font-bold text-sm transition-all cursor-pointer justify-center lg:justify-start ${
                     isActive
                       ? "bg-[#E7F7F3] text-[#2B8270] border-2 border-[#48B8A0]/50 shadow-sm"
                       : "text-[#5E7671] hover:bg-[#FAF9F6] border-2 border-transparent"
                   }`}
                 >
-                  <Icon className={`h-6 w-6 shrink-0 ${isActive ? "text-[#48B8A0]" : ""}`} />
+                  <Icon className={`h-5 w-5 shrink-0 ${isActive ? "text-[#48B8A0]" : ""}`} />
                   <span className="hidden lg:inline">{item.label}</span>
                 </button>
               );
@@ -326,15 +313,15 @@ export function AdaptiveShell({
       </header>
 
       {/* MAIN CONTENT + RIGHT PANEL */}
-      <div className="flex-1 flex justify-center pb-24 md:pb-10">
-        <div className="w-full max-w-[1060px] flex gap-6 px-4 sm:px-6 pt-5 md:pt-7">
+      <div className="flex-1 md:pl-20 lg:pl-64 flex justify-center pb-24 md:pb-10">
+        <div className="w-full max-w-[1060px] flex gap-6 px-4 sm:px-6 pt-5 md:pt-7 items-start">
           {/* CENTER LEARNING AREA */}
           <main className="flex-1 min-w-0 max-w-2xl mx-auto w-full">
             {children}
           </main>
 
-          {/* RIGHT STATUS & PROGRESS PANEL (Desktop lg+) */}
-          <aside className="hidden lg:flex w-80 shrink-0 flex-col gap-5 sticky top-7 self-start">
+          {/* RIGHT STATUS & PROGRESS PANEL (Desktop lg+, tetap menempel rapi saat scroll) */}
+          <aside className="hidden lg:flex w-80 shrink-0 flex-col gap-5 sticky top-6 max-h-[calc(100dvh-3rem)] overflow-y-auto pr-1">
             {rightPanel}
           </aside>
         </div>
