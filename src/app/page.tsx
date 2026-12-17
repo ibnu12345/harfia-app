@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import Image from "next/image";
 import { LogOut, ShieldCheck } from "lucide-react";
 import { AdaptiveShell, NavTab } from "@/components/AdaptiveShell";
 import { BaVideoCard } from "@/components/BaVideoCard";
@@ -282,6 +283,18 @@ export default function HomePage() {
           />
         ) : (
           <div className="space-y-6">
+            {/* Banner Resmi Harfia dari Canva */}
+            <div className="relative w-full aspect-[16/7] sm:aspect-[16/5] overflow-hidden rounded-3xl border-2 border-[#48B8A0]/30 shadow-sm bg-[#48B8A0]">
+              <Image
+                src="/media/harfia-canva-banner.png"
+                alt="Harfia — Belajar Mengaji Seru Setiap Hari!"
+                fill
+                priority
+                className="object-cover object-center"
+                sizes="(max-width: 768px) 100vw, 672px"
+              />
+            </div>
+
             <BaVideoCard
               greetingTitle={`Assalamu'alaikum, ${profile.displayName}! 👋`}
               greetingSubtitle="Pilih level di Peta Petualangan atau buka Mode Tahfidz untuk menyusun ayat!"
