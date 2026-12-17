@@ -17,8 +17,6 @@ import {
   Clock,
   Download,
   Users,
-  LayoutGrid,
-  X,
   Sun,
   Moon,
 } from "lucide-react";
@@ -58,8 +56,8 @@ const NAV_ITEMS: { id: NavTab; label: string; icon: React.ComponentType<{ classN
  * - Mobile (< md): Layar vertikal penuh + Top Bar ringkas + Bottom Navigation Bar ramah jempol.
  * - Tablet & Desktop (>= md / lg): Left Sidebar Navigation + Area Belajar di tengah + Panel Progres/Streak/Liga di kanan.
  */
-const MOBILE_PRIMARY_TABS: NavTab[] = ["belajar", "tahfidz", "latihan", "sholat"];
-const MOBILE_MORE_TABS: NavTab[] = ["game", "teman", "kostum", "profil"];
+const MOBILE_BOTTOM_TABS: NavTab[] = ["belajar", "tahfidz", "latihan", "game", "kostum"];
+const MOBILE_TOP_TABS: NavTab[] = ["sholat", "teman", "profil"];
 
 export function AdaptiveShell({
   activeTab,
@@ -77,7 +75,6 @@ export function AdaptiveShell({
   children,
 }: AdaptiveShellProps) {
   const [muted, setMuted] = React.useState(false);
-  const [moreOpen, setMoreOpen] = React.useState(false);
   const [theme, setTheme] = React.useState<"cream" | "sepia" | "night">("cream");
 
   React.useEffect(() => {
@@ -233,61 +230,75 @@ export function AdaptiveShell({
         </div>
       </aside>
 
-      {/* MOBILE TOP BAR */}
-      <header className="md:hidden sticky top-0 z-30 flex items-center justify-between border-b-2 border-[#E5E7E2] bg-white/95 backdrop-blur px-4 py-2.5">
-        <div className="flex items-center gap-2">
-          <div className="relative h-8 w-8 overflow-hidden rounded-xl border border-[#48B8A0]/40">
-            <Image
-              src="/icons/icon-192x192.png"
-              alt="Logo Harfia"
-              fill
-              className="object-cover"
-              sizes="32px"
-            />
+      {/* MOBILE TOP BAR (2 Baris Rapi: Status + Strip Menu Cepat) */}
+      <header className="md:hidden sticky top-0 z-30 border-b-2 border-[#E5E7E2] bg-white/95 backdrop-blur">
+        <div className="flex items-center justify-between px-3.5 py-2">
+          <div className="flex items-center gap-2">
+            <div className="relative h-8 w-8 overflow-hidden rounded-xl border border-[#48B8A0]/40">
+              <Image
+                src="/icons/icon-192x192.png"
+                alt="Logo Harfia"
+                fill
+                className="object-cover"
+                sizes="32px"
+              />
+            </div>
+            <span className="text-lg font-extrabold text-[#359681]">Harfia</span>
           </div>
-          <span className="text-lg font-extrabold text-[#359681]">Harfia</span>
-        </div>
 
-        <div className="flex items-center gap-2 text-xs font-extrabold">
-          {onDownloadApp && (
+          <div className="flex items-center gap-2 text-xs font-extrabold">
             <button
               type="button"
-              onClick={onDownloadApp}
-              aria-label="Download Aplikasi Harfia"
-              className="cursor-pointer inline-flex items-center gap-1 rounded-xl bg-[#E7F7F3] border border-[#48B8A0]/40 px-2 py-1 text-[10px] font-extrabold text-[#2B8270]"
+              onClick={cycleTheme}
+              aria-label="Ganti tema baca"
+              className="cursor-pointer rounded-xl border border-[#E5E7E2] bg-[#FAF9F6] p-1.5 text-[#5E7671]"
             >
-              <Download className="h-3 w-3" />
-              APK
+              {theme === "night" ? <Moon className="h-3.5 w-3.5 text-[#F5B041]" /> : <Sun className="h-3.5 w-3.5 text-[#F5B041]" />}
             </button>
-          )}
-          <button
-            type="button"
-            onClick={cycleTheme}
-            aria-label="Ganti tema baca"
-            className="cursor-pointer rounded-xl border border-[#E5E7E2] bg-[#FAF9F6] p-1.5 text-[#5E7671]"
-          >
-            {theme === "night" ? <Moon className="h-3.5 w-3.5 text-[#F5B041]" /> : <Sun className="h-3.5 w-3.5 text-[#F5B041]" />}
-          </button>
-          <button
-            type="button"
-            onClick={toggleSound}
-            aria-label={muted ? "Nyalakan suara efek" : "Matikan suara efek"}
-            className="cursor-pointer rounded-xl border border-[#E5E7E2] bg-[#FAF9F6] p-1.5 text-[#5E7671]"
-          >
-            {muted ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5 text-[#48B8A0]" />}
-          </button>
-          <span className="flex items-center gap-1 text-[#D48E1D]" title="Jejak Mengaji (Streak)">
-            <Flame className="h-4 w-4 fill-[#F5B041] text-[#F5B041]" />
-            {streak}
-          </span>
-          <span className="flex items-center gap-1 text-[#2E86AB]" title="Permata">
-            <Gem className="h-4 w-4 fill-[#48B8A0] text-[#359681]" />
-            {gems}
-          </span>
-          <span className="flex items-center gap-1 text-[#D94E4E]" title="Nyawa">
-            <Heart className="h-4 w-4 fill-[#EF6F6C] text-[#D94E4E]" />
-            {hearts}
-          </span>
+            <button
+              type="button"
+              onClick={toggleSound}
+              aria-label={muted ? "Nyalakan suara efek" : "Matikan suara efek"}
+              className="cursor-pointer rounded-xl border border-[#E5E7E2] bg-[#FAF9F6] p-1.5 text-[#5E7671]"
+            >
+              {muted ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5 text-[#48B8A0]" />}
+            </button>
+            <span className="flex items-center gap-0.5 text-[#D48E1D]" title="Jejak Mengaji (Streak)">
+              <Flame className="h-4 w-4 fill-[#F5B041] text-[#F5B041]" />
+              {streak}
+            </span>
+            <span className="flex items-center gap-0.5 text-[#2E86AB]" title="Permata">
+              <Gem className="h-4 w-4 fill-[#48B8A0] text-[#359681]" />
+              {gems}
+            </span>
+            <span className="flex items-center gap-0.5 text-[#D94E4E]" title="Nyawa">
+              <Heart className="h-4 w-4 fill-[#EF6F6C] text-[#D94E4E]" />
+              {hearts}
+            </span>
+          </div>
+        </div>
+
+        {/* Strip Menu Cepat: Sholat, Teman, Profil (Semua Terlihat Langsung!) */}
+        <div className="grid grid-cols-3 gap-1.5 px-3 pb-2">
+          {NAV_ITEMS.filter((i) => MOBILE_TOP_TABS.includes(i.id)).map((item) => {
+            const Icon = item.icon;
+            const isActive = activeTab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => onSelectTab(item.id)}
+                className={`cursor-pointer flex items-center justify-center gap-1.5 rounded-xl border py-1.5 text-xs font-extrabold transition-colors ${
+                  isActive
+                    ? "bg-[#48B8A0] border-[#359681] text-white"
+                    : "bg-[#FAF9F6] border-[#E5E7E2] text-[#1F3A36]"
+                }`}
+              >
+                <Icon className={`h-3.5 w-3.5 ${isActive ? "text-white" : "text-[#48B8A0]"}`} />
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
         </div>
       </header>
 
@@ -306,102 +317,28 @@ export function AdaptiveShell({
         </div>
       </div>
 
-      {/* MOBILE "LAINNYA" SHEET (Game, Teman, Kostum, Profil) */}
-      {moreOpen && (
-        <div
-          className="md:hidden fixed inset-0 z-40 bg-black/40 backdrop-blur-xs flex items-end"
-          onClick={() => setMoreOpen(false)}
-        >
-          <div
-            className="w-full rounded-t-3xl border-t-2 border-[#E5E7E2] bg-white p-5 pb-8 space-y-4 shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between">
-              <h3 className="text-base font-extrabold text-[#1F3A36]">
-                Menu Lainnya
-              </h3>
-              <button
-                type="button"
-                onClick={() => setMoreOpen(false)}
-                aria-label="Tutup menu"
-                className="cursor-pointer rounded-xl p-1.5 text-[#5E7671] hover:bg-[#FAF9F6]"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              {NAV_ITEMS.filter((i) => MOBILE_MORE_TABS.includes(i.id)).map((item) => {
-                const Icon = item.icon;
-                const isActive = activeTab === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => {
-                      onSelectTab(item.id);
-                      setMoreOpen(false);
-                    }}
-                    className={`btn-harfia cursor-pointer flex items-center gap-3 rounded-2xl border-2 p-4 text-left ${
-                      isActive
-                        ? "bg-[#E7F7F3] border-[#48B8A0] text-[#2B8270]"
-                        : "bg-[#FAF9F6] border-[#E5E7E2] text-[#1F3A36]"
-                    }`}
-                  >
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white border border-[#E5E7E2]">
-                      <Icon className="h-5 w-5 text-[#48B8A0]" />
-                    </div>
-                    <span className="text-sm font-extrabold">{item.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* MOBILE BOTTOM NAVIGATION BAR (5 Tombol Lega & Nyaman) */}
+      {/* MOBILE BOTTOM NAVIGATION BAR (5 Tombol Besar, Lega & Tanpa Menu Lainnya) */}
       <nav
         aria-label="Navigasi Bawah"
-        className="md:hidden fixed bottom-0 inset-x-0 z-30 border-t-2 border-[#E5E7E2] bg-white/95 backdrop-blur px-2 py-1.5 flex items-center justify-around"
+        className="md:hidden fixed bottom-0 inset-x-0 z-30 border-t-2 border-[#E5E7E2] bg-white/95 backdrop-blur px-2 py-2 flex items-center justify-around"
       >
-        {NAV_ITEMS.filter((i) => MOBILE_PRIMARY_TABS.includes(i.id)).map((item) => {
+        {NAV_ITEMS.filter((i) => MOBILE_BOTTOM_TABS.includes(i.id)).map((item) => {
           const Icon = item.icon;
-          const isActive = activeTab === item.id && !moreOpen;
+          const isActive = activeTab === item.id;
           return (
             <button
               key={item.id}
               type="button"
-              onClick={() => {
-                onSelectTab(item.id);
-                setMoreOpen(false);
-              }}
-              className={`flex flex-col items-center justify-center flex-1 max-w-[76px] min-h-[52px] rounded-2xl px-1.5 py-1.5 text-[11px] font-extrabold transition-colors ${
+              onClick={() => onSelectTab(item.id)}
+              className={`flex flex-col items-center justify-center flex-1 max-w-[82px] min-h-[60px] rounded-2xl px-1.5 py-2 text-xs font-extrabold transition-colors ${
                 isActive ? "text-[#359681] bg-[#E7F7F3]" : "text-[#5E7671]"
               }`}
             >
-              <Icon className={`h-6 w-6 mb-0.5 ${isActive ? "text-[#48B8A0]" : ""}`} />
+              <Icon className={`h-6 w-6 mb-1 ${isActive ? "text-[#48B8A0]" : ""}`} />
               <span>{item.label}</span>
             </button>
           );
         })}
-
-        <button
-          type="button"
-          onClick={() => setMoreOpen((v) => !v)}
-          className={`flex flex-col items-center justify-center flex-1 max-w-[76px] min-h-[52px] rounded-2xl px-1.5 py-1.5 text-[11px] font-extrabold transition-colors ${
-            moreOpen || MOBILE_MORE_TABS.includes(activeTab)
-              ? "text-[#359681] bg-[#E7F7F3]"
-              : "text-[#5E7671]"
-          }`}
-        >
-          <LayoutGrid
-            className={`h-6 w-6 mb-0.5 ${
-              moreOpen || MOBILE_MORE_TABS.includes(activeTab) ? "text-[#48B8A0]" : ""
-            }`}
-          />
-          <span>Lainnya</span>
-        </button>
       </nav>
     </div>
   );
