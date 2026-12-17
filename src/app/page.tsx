@@ -426,7 +426,7 @@ export default function HomePage() {
                 <div className="text-center sm:text-left flex-1">
                   <div className="inline-flex items-center gap-1.5 rounded-full bg-[#E7F7F3] px-3 py-1 text-xs font-extrabold text-[#2B8270] mb-2">
                     <ShieldCheck className="h-4 w-4" />
-                    Akun Tersinkronisasi dengan Supabase
+                    Akun Tersinkronisasi
                   </div>
                   <h2 className="text-2xl font-extrabold text-[#1F3A36]">
                     {profile.displayName}

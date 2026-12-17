@@ -164,7 +164,7 @@ export function AdaptiveShell({
           <p className="text-[11px] text-[#5E7671] mt-1 leading-snug">
             {isGuest
               ? "Mode Tamu: progres tidak tersimpan permanen. Login agar aman!"
-              : "Progres Anda otomatis tersimpan aman di Supabase."}
+              : "Progres Anda otomatis tersimpan aman."}
           </p>
           {isGuest && onOpenAuth && (
             <button
