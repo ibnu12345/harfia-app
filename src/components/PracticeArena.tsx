@@ -11,24 +11,33 @@ import {
   Mic,
   Shuffle,
   RotateCcw,
+  BookOpen,
+  AlertCircle,
 } from "lucide-react";
 import { PRACTICE_QUESTIONS, MATCHING_ROUNDS } from "@/data/practice";
+import { HARFIA_LEVELS } from "@/data/curriculum";
 import { speakArabic, playSoftChime } from "@/lib/audio";
 import { BaMascot, BaMood, BaAccessories } from "@/components/BaMascot";
 import { VoiceWavePractice } from "@/components/VoiceWavePractice";
 
-type PracticeMode = "quiz" | "match" | "speak";
+type PracticeMode = "quiz" | "match" | "speak" | "mistakes" | "kamus";
 
 interface PracticeArenaProps {
   accessories: BaAccessories;
+  mistakesIds?: string[];
   onEarnXp: (xp: number) => void;
   onLoseHeart: () => void;
+  onRecordMistake?: (questionId: string) => void;
+  onClearMistake?: (questionId: string) => void;
 }
 
 export function PracticeArena({
   accessories,
+  mistakesIds = [],
   onEarnXp,
   onLoseHeart,
+  onRecordMistake,
+  onClearMistake,
 }: PracticeArenaProps) {
   const [mode, setMode] = useState<PracticeMode>("quiz");
 
@@ -46,8 +55,17 @@ export function PracticeArena({
   const [pickedLeft, setPickedLeft] = useState<string | null>(null);
   const [matchedIds, setMatchedIds] = useState<string[]>([]);
   const [wrongPairFlash, setWrongPairFlash] = useState(false);
+  const [kamusQuery, setKamusQuery] = useState("");
 
-  const currentQ = PRACTICE_QUESTIONS[qIndex];
+  const activeQuestions = useMemo(() => {
+    if (mode === "mistakes") {
+      const filtered = PRACTICE_QUESTIONS.filter((q) => mistakesIds.includes(q.id));
+      return filtered.length > 0 ? filtered : PRACTICE_QUESTIONS.slice(0, 2);
+    }
+    return PRACTICE_QUESTIONS;
+  }, [mode, mistakesIds]);
+
+  const currentQ = activeQuestions[qIndex % activeQuestions.length];
   const currentRound = MATCHING_ROUNDS[roundIdx];
 
   const shuffledRight = useMemo(() => {
@@ -91,16 +109,18 @@ export function PracticeArena({
       setAnswerState("correct");
       playSoftChime(nextCombo >= 3 ? "combo" : "success");
       onEarnXp(bonus);
+      onClearMistake?.(currentQ.id);
     } else {
       setCombo(0);
       setAnswerState("wrong");
       playSoftChime("encourage");
       onLoseHeart();
+      onRecordMistake?.(currentQ.id);
     }
   };
 
   const handleNextQuestion = () => {
-    if (qIndex + 1 < PRACTICE_QUESTIONS.length) {
+    if (qIndex + 1 < activeQuestions.length) {
       setQIndex((i) => i + 1);
       setSelectedOpt(null);
       setAnswerState("idle");
@@ -149,49 +169,81 @@ export function PracticeArena({
       </div>
 
       {/* Pilihan Mode Latihan */}
-      <div className="grid grid-cols-3 gap-2.5">
+      <div className="flex flex-wrap gap-2">
         <button
           type="button"
-          onClick={() => setMode("quiz")}
-          className={`btn-harfia cursor-pointer flex flex-col sm:flex-row items-center justify-center gap-1.5 rounded-2xl border-2 px-3 py-3 text-xs sm:text-sm font-extrabold ${
+          onClick={() => {
+            setMode("quiz");
+            resetQuiz();
+          }}
+          className={`btn-harfia cursor-pointer flex items-center gap-1.5 rounded-2xl border-2 px-3.5 py-2.5 text-xs font-extrabold ${
             mode === "quiz"
               ? "bg-[#E7F7F3] border-[#48B8A0] text-[#2B8270]"
               : "bg-white border-[#E5E7E2] text-[#5E7671]"
           }`}
         >
           <Target className="h-4 w-4" />
-          <span>Kuis Seru</span>
+          Kuis Seru
         </button>
 
         <button
           type="button"
           onClick={() => setMode("match")}
-          className={`btn-harfia cursor-pointer flex flex-col sm:flex-row items-center justify-center gap-1.5 rounded-2xl border-2 px-3 py-3 text-xs sm:text-sm font-extrabold ${
+          className={`btn-harfia cursor-pointer flex items-center gap-1.5 rounded-2xl border-2 px-3.5 py-2.5 text-xs font-extrabold ${
             mode === "match"
               ? "bg-[#FEF5E4] border-[#F5B041] text-[#B9770E]"
               : "bg-white border-[#E5E7E2] text-[#5E7671]"
           }`}
         >
           <Shuffle className="h-4 w-4" />
-          <span>Pasangkan</span>
+          Pasangkan
         </button>
 
         <button
           type="button"
           onClick={() => setMode("speak")}
-          className={`btn-harfia cursor-pointer flex flex-col sm:flex-row items-center justify-center gap-1.5 rounded-2xl border-2 px-3 py-3 text-xs sm:text-sm font-extrabold ${
+          className={`btn-harfia cursor-pointer flex items-center gap-1.5 rounded-2xl border-2 px-3.5 py-2.5 text-xs font-extrabold ${
             mode === "speak"
               ? "bg-[#E7F7F3] border-[#48B8A0] text-[#2B8270]"
               : "bg-white border-[#E5E7E2] text-[#5E7671]"
           }`}
         >
           <Mic className="h-4 w-4" />
-          <span>Ayo Ucapkan!</span>
+          Ayo Ucapkan!
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setMode("mistakes");
+            resetQuiz();
+          }}
+          className={`btn-harfia cursor-pointer flex items-center gap-1.5 rounded-2xl border-2 px-3.5 py-2.5 text-xs font-extrabold ${
+            mode === "mistakes"
+              ? "bg-[#FDEDEC] border-[#EF6F6C] text-[#B83B3B]"
+              : "bg-white border-[#E5E7E2] text-[#5E7671]"
+          }`}
+        >
+          <AlertCircle className="h-4 w-4" />
+          Review Salah ({mistakesIds.length})
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setMode("kamus")}
+          className={`btn-harfia cursor-pointer flex items-center gap-1.5 rounded-2xl border-2 px-3.5 py-2.5 text-xs font-extrabold ${
+            mode === "kamus"
+              ? "bg-[#E7F7F3] border-[#48B8A0] text-[#2B8270]"
+              : "bg-white border-[#E5E7E2] text-[#5E7671]"
+          }`}
+        >
+          <BookOpen className="h-4 w-4" />
+          Kamus Huruf
         </button>
       </div>
 
-      {/* MODE 1: KUIS PILIHAN GANDA & DENGAR TEBAK */}
-      {mode === "quiz" && (
+      {/* MODE 1 & 4: KUIS PILIHAN GANDA, DENGAR TEBAK & REVIEW KESALAHAN */}
+      {(mode === "quiz" || mode === "mistakes") && (
         <div className="rounded-3xl border-2 border-[#E5E7E2] bg-white p-5 sm:p-6 space-y-5">
           {/* Progress Bar + Combo Badge */}
           <div className="flex items-center gap-3">
@@ -203,7 +255,7 @@ export function PracticeArena({
                     quizFinished
                       ? 100
                       : ((qIndex + (answerState !== "idle" ? 1 : 0)) /
-                          PRACTICE_QUESTIONS.length) *
+                          activeQuestions.length) *
                         100
                   }%`,
                 }}
@@ -336,7 +388,7 @@ export function PracticeArena({
                   onClick={handleNextQuestion}
                   className="btn-harfia w-full cursor-pointer rounded-2xl bg-[#48B8A0] py-3.5 text-sm font-extrabold text-white shadow-[0_4px_0_#359681]"
                 >
-                  {qIndex + 1 < PRACTICE_QUESTIONS.length
+                  {qIndex + 1 < activeQuestions.length
                     ? "Lanjut Soal Berikutnya →"
                     : "Lihat Hasil Latihan 🎉"}
                 </button>
@@ -446,6 +498,59 @@ export function PracticeArena({
           accessories={accessories}
           onSuccessSpeak={(xpBonus) => onEarnXp(xpBonus)}
         />
+      )}
+
+      {/* MODE 5: KAMUS HURUF & TAJWID */}
+      {mode === "kamus" && (
+        <div className="rounded-3xl border-2 border-[#E5E7E2] bg-white p-5 sm:p-6 space-y-4">
+          <div>
+            <h2 className="text-base font-extrabold text-[#1F3A36]">
+              Kamus Huruf, Harakat &amp; Tajwid Harfia
+            </h2>
+            <p className="text-xs text-[#5E7671]">
+              Ketuk huruf untuk mendengar pelafalan cepat kapan saja!
+            </p>
+          </div>
+          <input
+            type="text"
+            value={kamusQuery}
+            onChange={(e) => setKamusQuery(e.target.value)}
+            placeholder="Cari huruf atau hukum tajwid (misal: Ba, Mad, Qalqalah)..."
+            className="w-full rounded-2xl border-2 border-[#E5E7E2] bg-[#FAF9F6] px-4 py-2.5 text-xs sm:text-sm font-semibold text-[#1F3A36] outline-none focus:border-[#48B8A0]"
+          />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-[420px] overflow-y-auto pr-1">
+            {HARFIA_LEVELS.flatMap((lvl) =>
+              lvl.items.filter((item) => {
+                const q = kamusQuery.trim().toLowerCase();
+                if (!q) return true;
+                return (
+                  item.latin.toLowerCase().includes(q) ||
+                  item.makhrajTitle.toLowerCase().includes(q) ||
+                  item.arabic.includes(q)
+                );
+              })
+            ).map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => speakArabic(item.arabic, 0.75, item.latin)}
+                className="cursor-pointer flex items-center justify-between gap-3 rounded-2xl border border-[#E5E7E2] bg-[#FAF9F6] p-3.5 text-left hover:border-[#48B8A0]"
+              >
+                <div className="min-w-0">
+                  <p className="text-xs sm:text-sm font-extrabold text-[#1F3A36] truncate">
+                    {item.latin}
+                  </p>
+                  <p className="text-[11px] text-[#5E7671] truncate">
+                    {item.makhrajTitle}
+                  </p>
+                </div>
+                <span lang="ar" className="font-arabic text-3xl font-bold text-[#359681] shrink-0">
+                  {item.arabic}
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
       )}
     </div>
   );

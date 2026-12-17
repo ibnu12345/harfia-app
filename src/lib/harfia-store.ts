@@ -21,6 +21,11 @@ export interface HarfiaProfile {
   league: "Liga Awan" | "Liga Bintang" | "Liga Permata";
   equippedAccessories: BaAccessories;
   unlockedAccessories: string[];
+  dailyGoalXp: number;
+  activeDates: string[];
+  legendaryLevels: number[];
+  mistakesIds: string[];
+  xpBoostUntil: string | null;
   isGuest: boolean;
 }
 
@@ -41,6 +46,11 @@ export const DEFAULT_GUEST_PROFILE: HarfiaProfile = {
   league: "Liga Awan",
   equippedAccessories: { peci: true, glasses: false, lantern: false },
   unlockedAccessories: ["peci"],
+  dailyGoalXp: 50,
+  activeDates: [],
+  legendaryLevels: [],
+  mistakesIds: [],
+  xpBoostUntil: null,
   isGuest: true,
 };
 
@@ -186,6 +196,11 @@ export async function fetchActiveProfile(): Promise<HarfiaProfile> {
       lantern: false,
     },
     unlockedAccessories: (data.unlocked_accessories as string[]) ?? ["peci"],
+    dailyGoalXp: data.daily_goal_xp ?? 50,
+    activeDates: (data.active_dates as string[]) ?? [],
+    legendaryLevels: (data.legendary_levels as number[]) ?? [],
+    mistakesIds: (data.mistakes_ids as string[]) ?? [],
+    xpBoostUntil: (data.xp_boost_until as string | null) ?? null,
     isGuest: false,
   };
 }
@@ -220,6 +235,11 @@ export async function saveProfilePatch(
       league: updated.league,
       equipped_accessories: updated.equippedAccessories,
       unlocked_accessories: updated.unlockedAccessories,
+      daily_goal_xp: updated.dailyGoalXp,
+      active_dates: updated.activeDates,
+      legendary_levels: updated.legendaryLevels,
+      mistakes_ids: updated.mistakesIds,
+      xp_boost_until: updated.xpBoostUntil,
       updated_at: new Date().toISOString(),
     })
     .eq("id", updated.id);
@@ -297,4 +317,79 @@ export async function awardBadge(profile: HarfiaProfile, badgeCode: string): Pro
     },
     { onConflict: "user_id,badge_code" }
   );
+}
+
+export function getTodayDateKey(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, "0");
+  const d = String(now.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+export function isXpBoostActive(profile: HarfiaProfile): boolean {
+  if (!profile.xpBoostUntil) return false;
+  return new Date(profile.xpBoostUntil).getTime() > Date.now();
+}
+
+/**
+ * Menghitung pembaruan Streak otomatis & mencatat tanggal belajar hari ini ke kalender.
+ */
+export function buildDailyStudyPatch(profile: HarfiaProfile): Partial<HarfiaProfile> {
+  const today = getTodayDateKey();
+  const dates = profile.activeDates ?? [];
+  if (dates.includes(today)) {
+    return {};
+  }
+
+  const yesterdayDate = new Date();
+  yesterdayDate.setDate(yesterdayDate.getDate() - 1);
+  const yKey = `${yesterdayDate.getFullYear()}-${String(yesterdayDate.getMonth() + 1).padStart(2, "0")}-${String(yesterdayDate.getDate()).padStart(2, "0")}`;
+
+  const hadYesterday = dates.includes(yKey);
+  const nextStreak =
+    dates.length === 0
+      ? Math.max(1, profile.streak)
+      : hadYesterday
+        ? profile.streak + 1
+        : profile.streakFreeze > 0
+          ? profile.streak + 1
+          : 1;
+
+  const nextFreeze =
+    dates.length > 0 && !hadYesterday && profile.streakFreeze > 0
+      ? profile.streakFreeze - 1
+      : profile.streakFreeze;
+
+  return {
+    activeDates: [...dates.slice(-60), today],
+    streak: nextStreak,
+    streakFreeze: nextFreeze,
+  };
+}
+
+export interface LeaderboardEntry {
+  id: string;
+  displayName: string;
+  xp: number;
+  league: string;
+}
+
+export async function fetchRealLeaderboard(): Promise<LeaderboardEntry[]> {
+  const supabase = getSupabaseClient();
+  if (!supabase) return [];
+
+  const { data } = await supabase
+    .from("harfia_profiles")
+    .select("id, display_name, xp, league")
+    .order("xp", { ascending: false })
+    .limit(8);
+
+  if (!data) return [];
+  return data.map((r) => ({
+    id: r.id,
+    displayName: r.display_name ?? "Sahabat Harfia",
+    xp: r.xp ?? 0,
+    league: r.league ?? "Liga Awan",
+  }));
 }

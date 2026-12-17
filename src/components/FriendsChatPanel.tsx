@@ -189,6 +189,18 @@ export function FriendsChatPanel({ profile, onOpenAuth }: FriendsChatPanelProps)
     loadFriends();
   };
 
+  const handleSendHighFive = async (friend: FriendItem) => {
+    const supabase = getSupabaseClient();
+    if (!supabase || profile.isGuest) return;
+    await supabase.from("harfia_messages").insert({
+      sender_id: profile.id,
+      sender_name: profile.displayName,
+      recipient_id: friend.friend_id,
+      content: "🙌 Mengirim semangat & tos mengaji untukmu! Ayo lanjut!",
+    });
+    playSoftChime("combo");
+  };
+
   const handleSendMessage = async (e: React.FormEvent) => {
     e.preventDefault();
     const text = newMessage.trim();
@@ -470,6 +482,14 @@ export function FriendsChatPanel({ profile, onOpenAuth }: FriendsChatPanelProps)
                       {f.friend_name}
                     </span>
                     <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handleSendHighFive(f)}
+                        className="cursor-pointer rounded-xl bg-[#FEF5E4] border border-[#F5B041]/50 px-2.5 py-1.5 text-xs font-extrabold text-[#B9770E]"
+                        title="Kirim semangat ke teman"
+                      >
+                        🙌 Tos!
+                      </button>
                       <button
                         type="button"
                         onClick={() => {

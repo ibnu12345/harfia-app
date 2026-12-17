@@ -19,6 +19,8 @@ import {
   Users,
   LayoutGrid,
   X,
+  Sun,
+  Moon,
 } from "lucide-react";
 import { isSoundMuted, setSoundMuted, playSoftChime } from "@/lib/audio";
 
@@ -76,10 +78,31 @@ export function AdaptiveShell({
 }: AdaptiveShellProps) {
   const [muted, setMuted] = React.useState(false);
   const [moreOpen, setMoreOpen] = React.useState(false);
+  const [theme, setTheme] = React.useState<"cream" | "sepia" | "night">("cream");
 
   React.useEffect(() => {
     setMuted(isSoundMuted());
+    if (typeof window !== "undefined") {
+      const savedTheme = window.localStorage.getItem("harfia_theme_v1") as
+        | "cream"
+        | "sepia"
+        | "night"
+        | null;
+      if (savedTheme) {
+        setTheme(savedTheme);
+        document.documentElement.setAttribute("data-theme", savedTheme);
+      }
+    }
   }, []);
+
+  const cycleTheme = () => {
+    const next = theme === "cream" ? "sepia" : theme === "sepia" ? "night" : "cream";
+    setTheme(next);
+    if (typeof window !== "undefined") {
+      window.localStorage.setItem("harfia_theme_v1", next);
+      document.documentElement.setAttribute("data-theme", next);
+    }
+  };
 
   const toggleSound = () => {
     const next = !muted;
@@ -199,6 +222,14 @@ export function AdaptiveShell({
             {muted ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5 text-[#48B8A0]" />}
             {muted ? "Suara Efek: Mati" : "Suara Efek: Nyala"}
           </button>
+          <button
+            type="button"
+            onClick={cycleTheme}
+            className="mt-1.5 w-full cursor-pointer flex items-center justify-center gap-1.5 rounded-xl border border-[#E5E7E2] bg-white py-1.5 text-[11px] font-bold text-[#5E7671] hover:border-[#48B8A0]"
+          >
+            {theme === "night" ? <Moon className="h-3.5 w-3.5 text-[#F5B041]" /> : <Sun className="h-3.5 w-3.5 text-[#F5B041]" />}
+            Tema: {theme === "cream" ? "Krem" : theme === "sepia" ? "Sepia" : "Malam"}
+          </button>
         </div>
       </aside>
 
@@ -229,6 +260,14 @@ export function AdaptiveShell({
               APK
             </button>
           )}
+          <button
+            type="button"
+            onClick={cycleTheme}
+            aria-label="Ganti tema baca"
+            className="cursor-pointer rounded-xl border border-[#E5E7E2] bg-[#FAF9F6] p-1.5 text-[#5E7671]"
+          >
+            {theme === "night" ? <Moon className="h-3.5 w-3.5 text-[#F5B041]" /> : <Sun className="h-3.5 w-3.5 text-[#F5B041]" />}
+          </button>
           <button
             type="button"
             onClick={toggleSound}

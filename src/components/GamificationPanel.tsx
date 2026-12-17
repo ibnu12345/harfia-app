@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   Flame,
   Heart,
@@ -11,8 +11,12 @@ import {
   Users,
   Award,
   Sparkles,
+  Zap,
+  Calendar,
+  ShoppingBag,
 } from "lucide-react";
 import { playSoftChime } from "@/lib/audio";
+import { fetchRealLeaderboard, LeaderboardEntry } from "@/lib/harfia-store";
 
 interface GamificationPanelProps {
   displayName: string;
@@ -22,7 +26,13 @@ interface GamificationPanelProps {
   hearts: number;
   gems: number;
   league: string;
+  dailyGoalXp: number;
+  activeDates: string[];
+  xpBoostActive: boolean;
   onBuyStreakFreeze: () => void;
+  onBuyXpBoost: () => void;
+  onBuyFullHearts: () => void;
+  onChangeDailyGoal: (goal: number) => void;
   onRefillHeart: () => void;
 }
 
@@ -42,23 +52,54 @@ export function GamificationPanel({
   hearts,
   gems,
   league,
+  dailyGoalXp,
+  activeDates,
+  xpBoostActive,
   onBuyStreakFreeze,
+  onBuyXpBoost,
+  onBuyFullHearts,
+  onChangeDailyGoal,
   onRefillHeart,
 }: GamificationPanelProps) {
   const [showRefillQuiz, setShowRefillQuiz] = useState(false);
   const [questPartner, setQuestPartner] = useState<string>("Aisyah");
+  const [realLeaders, setRealLeaders] = useState<LeaderboardEntry[]>([]);
 
-  const dailyGoalTarget = 50;
-  const dailyProgress = Math.min(100, Math.round(((xp % 100) / dailyGoalTarget) * 100));
+  useEffect(() => {
+    fetchRealLeaderboard().then((rows) => {
+      if (rows.length > 0) setRealLeaders(rows);
+    });
+  }, [xp]);
 
-  const leaguePeers = [
-    { name: displayName, xp, isMe: true },
-    { name: "Aisyah", xp: 140, isMe: false },
-    { name: "Umar", xp: 95, isMe: false },
-    { name: "Fatimah", xp: 60, isMe: false },
-  ].sort((a, b) => b.xp - a.xp);
+  const dailyProgress = Math.min(100, Math.round(((xp % Math.max(dailyGoalXp, 1)) / dailyGoalXp) * 100));
+
+  const leaguePeers =
+    realLeaders.length >= 2
+      ? realLeaders.map((r) => ({
+          name: r.displayName,
+          xp: r.xp,
+          isMe: r.displayName === displayName && r.xp === xp,
+        }))
+      : [
+          { name: displayName, xp, isMe: true },
+          { name: "Aisyah", xp: 140, isMe: false },
+          { name: "Umar", xp: 95, isMe: false },
+          { name: "Fatimah", xp: 60, isMe: false },
+        ].sort((a, b) => b.xp - a.xp);
 
   const combinedQuestXp = Math.min(100, xp + 35);
+
+  // 14 hari terakhir untuk Kalender Mengaji
+  const last14Days = Array.from({ length: 14 }, (_, idx) => {
+    const d = new Date();
+    d.setDate(d.getDate() - (13 - idx));
+    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    return {
+      key,
+      dayNum: d.getDate(),
+      active: activeDates.includes(key),
+    };
+  });
 
   return (
     <div className="space-y-4">
@@ -82,6 +123,13 @@ export function GamificationPanel({
           <span className="text-[10px] font-semibold text-[#8E4A4A]">Nyawa</span>
         </div>
       </div>
+
+      {xpBoostActive && (
+        <div className="rounded-2xl border-2 border-[#F5B041] bg-[#FEF5E4] px-3.5 py-2 flex items-center justify-center gap-2 text-xs font-extrabold text-[#B9770E]">
+          <Zap className="h-4 w-4 fill-[#F5B041] text-[#F5B041]" />
+          Ramuan 2x XP Sedang Aktif!
+        </div>
+      )}
 
       {/* Isi Ulang Nyawa (Latihan Ringan) jika < 5 */}
       {hearts < 5 && (
@@ -130,43 +178,40 @@ export function GamificationPanel({
         </div>
       )}
 
-      {/* Streak Freeze */}
-      <div className="rounded-3xl border-2 border-[#E5E7E2] bg-white p-4 space-y-2">
-        <div className="flex items-center justify-between">
-          <h3 className="font-extrabold text-xs text-[#1F3A36] flex items-center gap-1.5">
-            <Shield className="h-4 w-4 text-[#48B8A0]" />
-            Pelindung Jejak (Streak Freeze)
-          </h3>
-          <span className="text-xs font-extrabold text-[#359681]">{streakFreeze}x</span>
-        </div>
-        <p className="text-[11px] text-[#5E7671] leading-snug">
-          Menjaga streak tetap aman kalau lupa mengaji 1 hari.
-        </p>
-        <button
-          type="button"
-          disabled={gems < 25}
-          onClick={() => {
-            playSoftChime("chest");
-            onBuyStreakFreeze();
-          }}
-          className="w-full cursor-pointer rounded-xl bg-[#E7F7F3] py-2 text-[11px] font-extrabold text-[#2B8270] disabled:opacity-50"
-        >
-          Tambah Pelindung (25 Permata)
-        </button>
-      </div>
-
-      {/* Misi Harian */}
+      {/* Misi Harian & Pilih Target Harian */}
       <div className="rounded-3xl border-2 border-[#E5E7E2] bg-white p-4 space-y-3">
         <div className="flex items-center justify-between">
           <h3 className="font-extrabold text-sm text-[#1F3A36] flex items-center gap-2">
             <Star className="h-4 w-4 fill-[#F5B041] text-[#F5B041]" />
-            Misi Harian
+            Misi &amp; Target Harian
           </h3>
           <span className="text-xs font-bold text-[#359681]">{xp} XP</span>
         </div>
+
+        <div className="flex gap-1.5">
+          {[
+            { val: 20, label: "Santai 20" },
+            { val: 50, label: "Reguler 50" },
+            { val: 100, label: "Serius 100" },
+          ].map((g) => (
+            <button
+              key={g.val}
+              type="button"
+              onClick={() => onChangeDailyGoal(g.val)}
+              className={`flex-1 cursor-pointer rounded-xl py-1 text-[10px] font-extrabold border ${
+                dailyGoalXp === g.val
+                  ? "bg-[#E7F7F3] border-[#48B8A0] text-[#2B8270]"
+                  : "bg-[#FAF9F6] border-[#E5E7E2] text-[#5E7671]"
+              }`}
+            >
+              {g.label}
+            </button>
+          ))}
+        </div>
+
         <div className="rounded-2xl bg-[#FAF9F6] p-3 border border-[#E5E7E2]">
           <div className="flex justify-between text-xs font-bold mb-1.5">
-            <span>Kumpulkan {dailyGoalTarget} XP</span>
+            <span>Target {dailyGoalXp} XP/Hari</span>
             <span className="text-[#D48E1D]">{dailyProgress}%</span>
           </div>
           <div className="h-2.5 w-full rounded-full bg-[#E5E7E2] overflow-hidden">
@@ -175,6 +220,87 @@ export function GamificationPanel({
               style={{ width: `${dailyProgress}%` }}
             />
           </div>
+        </div>
+      </div>
+
+      {/* Toko Permata (2x XP, Streak Freeze, Isi Nyawa Penuh) */}
+      <div className="rounded-3xl border-2 border-[#E5E7E2] bg-white p-4 space-y-2.5">
+        <h3 className="font-extrabold text-sm text-[#1F3A36] flex items-center gap-2">
+          <ShoppingBag className="h-4 w-4 text-[#48B8A0]" />
+          Toko Permata
+        </h3>
+        <div className="space-y-2">
+          <button
+            type="button"
+            disabled={gems < 30 || xpBoostActive}
+            onClick={() => {
+              playSoftChime("chest");
+              onBuyXpBoost();
+            }}
+            className="w-full cursor-pointer flex items-center justify-between rounded-xl bg-[#FEF5E4] border border-[#F5B041]/50 px-3 py-2 text-[11px] font-extrabold text-[#B9770E] disabled:opacity-50"
+          >
+            <span className="flex items-center gap-1.5">
+              <Zap className="h-3.5 w-3.5 text-[#F5B041]" />
+              Ramuan 2x XP (10 Menit)
+            </span>
+            <span>30 💎</span>
+          </button>
+
+          <button
+            type="button"
+            disabled={gems < 25}
+            onClick={() => {
+              playSoftChime("chest");
+              onBuyStreakFreeze();
+            }}
+            className="w-full cursor-pointer flex items-center justify-between rounded-xl bg-[#E7F7F3] px-3 py-2 text-[11px] font-extrabold text-[#2B8270] disabled:opacity-50"
+          >
+            <span className="flex items-center gap-1.5">
+              <Shield className="h-3.5 w-3.5 text-[#48B8A0]" />
+              Pelindung Streak ({streakFreeze}x)
+            </span>
+            <span>25 💎</span>
+          </button>
+
+          {hearts < 5 && (
+            <button
+              type="button"
+              disabled={gems < 20}
+              onClick={() => {
+                playSoftChime("success");
+                onBuyFullHearts();
+              }}
+              className="w-full cursor-pointer flex items-center justify-between rounded-xl bg-[#FDEDEC] px-3 py-2 text-[11px] font-extrabold text-[#B83B3B] disabled:opacity-50"
+            >
+              <span className="flex items-center gap-1.5">
+                <Heart className="h-3.5 w-3.5 text-[#D94E4E]" />
+                Isi Penuh 5 Nyawa
+              </span>
+              <span>20 💎</span>
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Kalender Kerajinan Mengaji (14 Hari) */}
+      <div className="rounded-3xl border-2 border-[#E5E7E2] bg-white p-4 space-y-2.5">
+        <h3 className="font-extrabold text-sm text-[#1F3A36] flex items-center gap-2">
+          <Calendar className="h-4 w-4 text-[#48B8A0]" />
+          Kalender Mengaji (14 Hari)
+        </h3>
+        <div className="grid grid-cols-7 gap-1.5 text-center">
+          {last14Days.map((d) => (
+            <div
+              key={d.key}
+              className={`rounded-lg py-1.5 text-[10px] font-extrabold border ${
+                d.active
+                  ? "bg-[#48B8A0] border-[#359681] text-white"
+                  : "bg-[#FAF9F6] border-[#E5E7E2] text-[#8A9794]"
+              }`}
+            >
+              {d.dayNum}
+            </div>
+          ))}
         </div>
       </div>
 
@@ -205,40 +331,42 @@ export function GamificationPanel({
         </div>
       </div>
 
-      {/* Liga Bintang Mingguan */}
+      {/* Liga Bintang Mingguan (Asli dari Database Pengguna Harfia!) */}
       <div className="rounded-3xl border-2 border-[#E5E7E2] bg-white p-4 space-y-2.5">
-        <div className="flex items-center gap-2">
-          <Trophy className="h-5 w-5 text-[#F5B041]" />
-          <h3 className="font-extrabold text-sm text-[#1F3A36]">{league}</h3>
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <Trophy className="h-5 w-5 text-[#F5B041]" />
+            <h3 className="font-extrabold text-sm text-[#1F3A36]">{league}</h3>
+          </div>
+          {realLeaders.length >= 2 && (
+            <span className="text-[10px] font-extrabold text-[#359681]">Live</span>
+          )}
         </div>
-        <div className="space-y-1.5">
+        <div className="space-y-1.5 max-h-48 overflow-y-auto">
           {leaguePeers.map((peer, idx) => (
             <div
-              key={peer.name}
+              key={`${peer.name}-${idx}`}
               className={`flex items-center justify-between rounded-xl px-3 py-2 text-xs font-bold ${
                 peer.isMe
                   ? "bg-[#E7F7F3] text-[#2B8270] border border-[#48B8A0]/40"
                   : "bg-[#FAF9F6] text-[#5E7671]"
               }`}
             >
-              <span>
+              <span className="truncate pr-2">
                 #{idx + 1} {peer.name} {peer.isMe && "(Kamu)"}
               </span>
-              <span>{peer.xp} XP</span>
+              <span className="shrink-0">{peer.xp} XP</span>
             </div>
           ))}
         </div>
       </div>
 
-      {/* Misi Bareng Teman (Aman Anak, Tanpa Chat Bebas) */}
+      {/* Misi Bareng Teman */}
       <div className="rounded-3xl border-2 border-[#E5E7E2] bg-white p-4 space-y-2.5">
         <h3 className="font-extrabold text-sm text-[#1F3A36] flex items-center gap-2">
           <Users className="h-4 w-4 text-[#48B8A0]" />
           Misi Bareng Teman
         </h3>
-        <p className="text-[11px] text-[#5E7671]">
-          Pilih teman/saudara untuk capai target 100 XP bersama minggu ini (aman tanpa chat):
-        </p>
         <div className="flex flex-wrap gap-1.5">
           {FRIENDS_LIST.map((f) => (
             <button

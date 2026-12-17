@@ -39,11 +39,13 @@ export function VoiceWavePractice({
   const [bars, setBars] = useState<number[]>(Array(12).fill(14));
   const [status, setStatus] = useState<"idle" | "listening" | "praised" | "error">("idle");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [transcript, setTranscript] = useState<string>("");
 
   const streamRef = useRef<MediaStream | null>(null);
   const audioCtxRef = useRef<AudioContext | null>(null);
   const rafRef = useRef<number | null>(null);
   const peakRef = useRef<number>(0);
+  const recogRef = useRef<{ stop: () => void } | null>(null);
 
   const prompt = SPEAK_PROMPTS[promptIdx];
 
@@ -54,6 +56,12 @@ export function VoiceWavePractice({
     streamRef.current = null;
     audioCtxRef.current?.close().catch(() => {});
     audioCtxRef.current = null;
+    try {
+      recogRef.current?.stop();
+    } catch {
+      // Abaikan
+    }
+    recogRef.current = null;
     setListening(false);
     setBars(Array(12).fill(14));
 
@@ -74,6 +82,7 @@ export function VoiceWavePractice({
 
   const startMic = async () => {
     setErrorMsg(null);
+    setTranscript("");
     peakRef.current = 0;
 
     if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
@@ -100,6 +109,42 @@ export function VoiceWavePractice({
       const data = new Uint8Array(analyser.frequencyBinCount);
       setListening(true);
       setStatus("listening");
+
+      // Deteksi ucapan Arab otomatis (jika browser mendukung Web Speech Recognition)
+      const SpeechRec =
+        (window as unknown as { SpeechRecognition?: new () => unknown; webkitSpeechRecognition?: new () => unknown })
+          .SpeechRecognition ||
+        (window as unknown as { webkitSpeechRecognition?: new () => unknown })
+          .webkitSpeechRecognition;
+
+      if (SpeechRec) {
+        try {
+          const recog = new SpeechRec() as {
+            lang: string;
+            interimResults: boolean;
+            continuous: boolean;
+            onresult: (ev: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void;
+            onerror: () => void;
+            start: () => void;
+            stop: () => void;
+          };
+          recog.lang = "ar-SA";
+          recog.interimResults = true;
+          recog.continuous = true;
+          recog.onresult = (ev) => {
+            const parts: string[] = [];
+            for (let i = 0; i < ev.results.length; i++) {
+              parts.push(ev.results[i][0]?.transcript ?? "");
+            }
+            setTranscript(parts.join(" ").trim());
+          };
+          recog.onerror = () => {};
+          recog.start();
+          recogRef.current = recog;
+        } catch {
+          // Abaikan jika SpeechRecognition tidak tersedia
+        }
+      }
 
       const tick = () => {
         analyser.getByteFrequencyData(data);
@@ -177,6 +222,15 @@ export function VoiceWavePractice({
           />
         ))}
       </div>
+
+      {transcript && (
+        <div className="rounded-2xl bg-[#E7F7F3] border border-[#48B8A0]/40 p-3 text-center">
+          <p className="text-[11px] font-bold text-[#2B8270]">Suara Arab Terdeteksi:</p>
+          <p lang="ar" className="font-arabic text-2xl font-bold text-[#1F3A36] mt-0.5">
+            {transcript}
+          </p>
+        </div>
+      )}
 
       {errorMsg && (
         <div className="rounded-2xl bg-[#FDEDEC] border border-[#EF6F6C]/40 p-3 text-center text-xs font-bold text-[#B83B3B]">

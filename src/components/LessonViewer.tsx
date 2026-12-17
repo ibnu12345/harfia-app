@@ -13,24 +13,29 @@ import {
   BookOpen,
   Sparkles,
   Info,
+  Crown,
+  Volume2 as SoundIcon,
 } from "lucide-react";
 import { LevelUnit, TAJWID_COLORS, TajwidSegment } from "@/data/curriculum";
 import { speakArabic, playSoftChime } from "@/lib/audio";
 import { HijaiyahTracing } from "@/components/HijaiyahTracing";
-import { BaMascot } from "@/components/BaMascot";
-import { BaAccessories } from "@/components/BaMascot";
+import { BaMascot, BaAccessories } from "@/components/BaMascot";
 
 interface LessonViewerProps {
   level: LevelUnit;
+  isCompleted?: boolean;
+  isLegendary?: boolean;
   accessories: BaAccessories;
   onBack: () => void;
-  onCompleteLevel: (level: LevelUnit) => void;
+  onCompleteLevel: (level: LevelUnit, asLegendary: boolean) => void;
 }
 
 type LessonSubTab = "materi" | "flashcard" | "tracing";
 
 export function LessonViewer({
   level,
+  isCompleted = false,
+  isLegendary = false,
   accessories,
   onBack,
   onCompleteLevel,
@@ -41,6 +46,13 @@ export function LessonViewer({
   const [flipped, setFlipped] = useState(false);
   const [selectedTajwid, setSelectedTajwid] = useState<TajwidSegment | null>(null);
   const [completedBanner, setCompletedBanner] = useState(false);
+
+  // State Ujian Lulus Level / Tantangan Legendaris
+  const [examMode, setExamMode] = useState<null | "normal" | "legendary">(null);
+  const [examIdx, setExamIdx] = useState(0);
+  const [examScore, setExamScore] = useState(0);
+  const [examPicked, setExamPicked] = useState<string | null>(null);
+  const [examFailed, setExamFailed] = useState(false);
 
   const currentItem = level.items[itemIndex] ?? level.items[0];
   const totalItems = level.items.length;
@@ -57,10 +69,57 @@ export function LessonViewer({
     setItemIndex((i) => (i - 1 >= 0 ? i - 1 : totalItems - 1));
   };
 
-  const handleFinish = () => {
-    playSoftChime("success");
-    setCompletedBanner(true);
-    onCompleteLevel(level);
+  // Buat 3 soal ujian dinamis dari materi level ini
+  const examQuestions = React.useMemo(() => {
+    const pool = level.items;
+    const count = Math.min(3, pool.length);
+    return Array.from({ length: count }, (_, idx) => {
+      const target = pool[(idx * 2) % pool.length];
+      const distractors = pool.filter((p) => p.id !== target.id).slice(0, 2);
+      const options = [target, ...distractors].sort((a, b) =>
+        a.latin.localeCompare(b.latin)
+      );
+      return { target, options };
+    });
+  }, [level.items]);
+
+  const startExam = (mode: "normal" | "legendary") => {
+    setExamMode(mode);
+    setExamIdx(0);
+    setExamScore(0);
+    setExamPicked(null);
+    setExamFailed(false);
+  };
+
+  const handleExamPick = (pickedId: string) => {
+    if (examPicked !== null) return;
+    setExamPicked(pickedId);
+    const q = examQuestions[examIdx];
+    const isCorrect = pickedId === q.target.id;
+    const nextScore = isCorrect ? examScore + 1 : examScore;
+    if (isCorrect) {
+      setExamScore(nextScore);
+      playSoftChime("success");
+    } else {
+      playSoftChime("encourage");
+    }
+
+    setTimeout(() => {
+      if (examIdx + 1 < examQuestions.length) {
+        setExamIdx((i) => i + 1);
+        setExamPicked(null);
+      } else {
+        const required = examMode === "legendary" ? examQuestions.length : Math.max(1, examQuestions.length - 1);
+        if (nextScore >= required) {
+          playSoftChime("levelUp");
+          setCompletedBanner(true);
+          onCompleteLevel(level, examMode === "legendary");
+          setExamMode(null);
+        } else {
+          setExamFailed(true);
+        }
+      }
+    }, 800);
   };
 
   if (completedBanner) {
@@ -74,7 +133,9 @@ export function LessonViewer({
         />
         <div>
           <h2 className="text-2xl font-extrabold text-[#1F3A36]">
-            Level {level.id} Selesai!
+            {isLegendary || examMode === "legendary"
+              ? `Level ${level.id} Jadi Emas Legendaris! 👑`
+              : `Level ${level.id} Lulus!`}
           </h2>
           <p className="mt-1 text-sm text-[#5E7671]">
             Kamu mendapatkan <strong>+{level.xpReward} XP</strong> dan membuka tahap berikutnya!
@@ -87,6 +148,94 @@ export function LessonViewer({
         >
           Kembali ke Peta Level
         </button>
+      </div>
+    );
+  }
+
+  if (examMode) {
+    const q = examQuestions[examIdx];
+    return (
+      <div className="rounded-3xl border-2 border-[#F5B041] bg-white p-6 space-y-5">
+        <div className="flex items-center justify-between">
+          <button
+            type="button"
+            onClick={() => setExamMode(null)}
+            className="cursor-pointer text-xs font-extrabold text-[#5E7671]"
+          >
+            ← Kembali ke Materi
+          </button>
+          <span className="rounded-full bg-[#FEF5E4] px-3 py-1 text-xs font-extrabold text-[#B9770E]">
+            {examMode === "legendary" ? "👑 Ujian Legendaris" : "📝 Ujian Lulus"} • {examIdx + 1}/{examQuestions.length}
+          </span>
+        </div>
+
+        {examFailed ? (
+          <div className="text-center space-y-4 py-4">
+            <BaMascot
+              mood="encourage"
+              accessories={accessories}
+              size={120}
+              speechBubble={`Skormu ${examScore}/${examQuestions.length}. Yuk ulangi sebentar, kamu pasti bisa! 💪`}
+            />
+            <div className="flex justify-center gap-3">
+              <button
+                type="button"
+                onClick={() => startExam(examMode)}
+                className="btn-harfia cursor-pointer rounded-2xl bg-[#48B8A0] px-5 py-3 text-xs font-extrabold text-white shadow-[0_4px_0_#359681]"
+              >
+                Coba Ujian Lagi
+              </button>
+              <button
+                type="button"
+                onClick={() => setExamMode(null)}
+                className="cursor-pointer rounded-2xl border-2 border-[#E5E7E2] px-5 py-3 text-xs font-extrabold text-[#5E7671]"
+              >
+                Baca Materi Dulu
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="space-y-4 text-center">
+            <h2 className="text-base font-extrabold text-[#1F3A36]">
+              Pilih huruf/bacaan yang sesuai dengan: <span className="text-[#359681]">&ldquo;{q.target.latin}&rdquo;</span>
+            </h2>
+            {examMode === "normal" && (
+              <button
+                type="button"
+                onClick={() => speakArabic(q.target.arabic, 0.75)}
+                className="cursor-pointer inline-flex items-center gap-1.5 rounded-xl bg-[#E7F7F3] px-3.5 py-1.5 text-xs font-extrabold text-[#2B8270]"
+              >
+                <SoundIcon className="h-4 w-4" />
+                Dengar Petunjuk Suara
+              </button>
+            )}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
+              {q.options.map((opt) => {
+                const pickedThis = examPicked === opt.id;
+                const isRight = opt.id === q.target.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    disabled={examPicked !== null}
+                    onClick={() => handleExamPick(opt.id)}
+                    className={`btn-harfia cursor-pointer rounded-2xl border-2 p-5 text-center ${
+                      examPicked !== null && isRight
+                        ? "bg-[#E7F7F3] border-[#48B8A0]"
+                        : pickedThis
+                          ? "bg-[#FDEDEC] border-[#EF6F6C]"
+                          : "bg-[#FAF9F6] border-[#E5E7E2] hover:border-[#48B8A0]"
+                    }`}
+                  >
+                    <span lang="ar" className="font-arabic text-4xl font-bold text-[#1F3A36]">
+                      {opt.arabic}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
       </div>
     );
   }
@@ -364,16 +513,29 @@ export function LessonViewer({
         </div>
       </div>
 
-      {/* Tombol Selesaikan Level */}
-      <button
-        type="button"
-        onClick={handleFinish}
-        className="btn-harfia w-full cursor-pointer flex items-center justify-center gap-2 rounded-2xl bg-[#F5B041] px-6 py-4 text-sm font-extrabold text-white shadow-[0_5px_0_#D48E1D]"
-      >
-        <CheckCircle2 className="h-5 w-5" />
-        Tandai Level {level.id} Selesai (+{level.xpReward} XP)
-        <Sparkles className="h-4 w-4" />
-      </button>
+      {/* Tombol Ujian Lulus Level / Tantangan Legendaris */}
+      <div className="flex flex-col sm:flex-row gap-3">
+        <button
+          type="button"
+          onClick={() => startExam("normal")}
+          className="btn-harfia flex-1 cursor-pointer flex items-center justify-center gap-2 rounded-2xl bg-[#48B8A0] px-6 py-4 text-sm font-extrabold text-white shadow-[0_5px_0_#359681]"
+        >
+          <CheckCircle2 className="h-5 w-5" />
+          {isCompleted ? `Ulangi Ujian Level ${level.id}` : `Ikuti Ujian Lulus Level ${level.id} (+${level.xpReward} XP)`}
+          <Sparkles className="h-4 w-4" />
+        </button>
+
+        {isCompleted && !isLegendary && (
+          <button
+            type="button"
+            onClick={() => startExam("legendary")}
+            className="btn-harfia cursor-pointer flex items-center justify-center gap-2 rounded-2xl bg-[#F5B041] px-6 py-4 text-sm font-extrabold text-white shadow-[0_5px_0_#D48E1D]"
+          >
+            <Crown className="h-5 w-5" />
+            Tantangan Legendaris (+50 XP)
+          </button>
+        )}
+      </div>
     </div>
   );
 }

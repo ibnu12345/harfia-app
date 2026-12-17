@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Image from "next/image";
-import { LogOut, ShieldCheck, Download, Pencil, Check, Copy } from "lucide-react";
+import { LogOut, ShieldCheck, Download, Pencil, Check, Copy, Award } from "lucide-react";
 import { AdaptiveShell, NavTab } from "@/components/AdaptiveShell";
 import { BaVideoCard } from "@/components/BaVideoCard";
 import { DailyInspirationCard } from "@/components/DailyInspirationCard";
@@ -21,6 +21,7 @@ import { GlobalAudioBar } from "@/components/GlobalAudioBar";
 import { PrayerAdzanPanel } from "@/components/PrayerAdzanPanel";
 import { InstallAppModals, usePwaInstall } from "@/components/InstallAppPrompt";
 import { FriendsChatPanel } from "@/components/FriendsChatPanel";
+import { CertificateModal, CertificateData } from "@/components/CertificateModal";
 import { LevelUnit, TreasureChest, HARFIA_LEVELS } from "@/data/curriculum";
 import { TahfidzSurah } from "@/data/tahfidz";
 import { playSoftChime } from "@/lib/audio";
@@ -31,8 +32,10 @@ import {
   HarfiaProfile,
   LevelProgressItem,
   awardBadge,
+  buildDailyStudyPatch,
   fetchActiveProfile,
   fetchLevelProgress,
+  isXpBoostActive,
   loadOpenedChests,
   saveLevelProgressItem,
   saveOpenedChests,
@@ -60,6 +63,7 @@ export default function HomePage() {
   const [usernameInput, setUsernameInput] = useState("");
   const [profileError, setProfileError] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState(false);
+  const [certificate, setCertificate] = useState<CertificateData | null>(null);
   const pwaInstall = usePwaInstall();
 
   useEffect(() => {
@@ -88,7 +92,7 @@ export default function HomePage() {
     };
   }, []);
 
-  const handleCompleteLevel = async (level: LevelUnit) => {
+  const handleCompleteLevel = async (level: LevelUnit, asLegendary: boolean) => {
     const nextProgress = { ...progress };
     nextProgress[level.id] = { status: "completed", stars: 3 };
 
@@ -103,18 +107,40 @@ export default function HomePage() {
       await saveLevelProgressItem(profile, nextLevelId, nextProgress[nextLevelId], nextProgress);
     }
 
-    const nextXp = profile.xp + level.xpReward;
+    const baseGain = asLegendary ? 50 : level.xpReward;
+    const gain = isXpBoostActive(profile) ? baseGain * 2 : baseGain;
+    const nextXp = profile.xp + gain;
+    const nextLegendary = asLegendary && !profile.legendaryLevels.includes(level.id)
+      ? [...profile.legendaryLevels, level.id]
+      : profile.legendaryLevels;
+    const dailyPatch = buildDailyStudyPatch(profile);
+
     const updated = await saveProfilePatch(profile, {
+      ...dailyPatch,
       xp: nextXp,
+      legendaryLevels: nextLegendary,
       league: computeLeague(nextXp),
     });
     setProfile(updated);
     playSoftChime("levelUp");
-    setRewardPopup({
-      title: `Level ${level.id} Selesai!`,
-      subtitle: `Kamu mendapatkan +${level.xpReward} XP dan membuka langkah belajar berikutnya.`,
-      badgeText: `+${level.xpReward} XP • ${updated.league}`,
-    });
+
+    if (level.id === HARFIA_LEVELS.length) {
+      setCertificate({
+        recipientName: updated.displayName,
+        achievementTitle: "Khatam Kurikulum Dasar & Tajwid Level 1–8",
+        dateText: new Date().toLocaleDateString("id-ID", {
+          day: "numeric",
+          month: "long",
+          year: "numeric",
+        }),
+      });
+    } else {
+      setRewardPopup({
+        title: asLegendary ? `Level ${level.id} Legendaris! 👑` : `Level ${level.id} Lulus!`,
+        subtitle: `Kamu mendapatkan +${gain} XP${isXpBoostActive(profile) ? " (2x XP Boost!)" : ""} dan membuka tahap berikutnya.`,
+        badgeText: `+${gain} XP • ${updated.league}`,
+      });
+    }
   };
 
   const handleOpenChest = async (chest: TreasureChest) => {
@@ -163,22 +189,77 @@ export default function HomePage() {
   };
 
   const handleCompleteSurah = async (surah: TahfidzSurah) => {
-    const nextXp = profile.xp + surah.xpReward;
+    const gain = isXpBoostActive(profile) ? surah.xpReward * 2 : surah.xpReward;
+    const nextXp = profile.xp + gain;
+    const dailyPatch = buildDailyStudyPatch(profile);
     const updated = await saveProfilePatch(profile, {
+      ...dailyPatch,
       xp: nextXp,
       league: computeLeague(nextXp),
     });
     setProfile(updated);
     await awardBadge(updated, `tahfidz_${surah.id}`);
+    setCertificate({
+      recipientName: updated.displayName,
+      achievementTitle: `Hafalan Full Surat ${surah.name}`,
+      dateText: new Date().toLocaleDateString("id-ID", {
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+      }),
+    });
   };
 
   const handleEarnReward = async (xpAdd: number, gemsAdd = 0) => {
-    const nextXp = profile.xp + xpAdd;
+    const gain = isXpBoostActive(profile) ? xpAdd * 2 : xpAdd;
+    const nextXp = profile.xp + gain;
+    const dailyPatch = buildDailyStudyPatch(profile);
     const updated = await saveProfilePatch(profile, {
+      ...dailyPatch,
       xp: nextXp,
       gems: profile.gems + gemsAdd,
       league: computeLeague(nextXp),
     });
+    setProfile(updated);
+  };
+
+  const handleRecordMistake = async (questionId: string) => {
+    if (profile.mistakesIds.includes(questionId)) return;
+    const updated = await saveProfilePatch(profile, {
+      mistakesIds: [...profile.mistakesIds, questionId],
+    });
+    setProfile(updated);
+  };
+
+  const handleClearMistake = async (questionId: string) => {
+    if (!profile.mistakesIds.includes(questionId)) return;
+    const updated = await saveProfilePatch(profile, {
+      mistakesIds: profile.mistakesIds.filter((id) => id !== questionId),
+    });
+    setProfile(updated);
+  };
+
+  const handleBuyXpBoost = async () => {
+    if (profile.gems < 30) return;
+    const until = new Date(Date.now() + 10 * 60 * 1000).toISOString();
+    const updated = await saveProfilePatch(profile, {
+      gems: profile.gems - 30,
+      xpBoostUntil: until,
+    });
+    setProfile(updated);
+  };
+
+  const handleBuyFullHearts = async () => {
+    if (profile.gems < 20) return;
+    const updated = await saveProfilePatch(profile, {
+      gems: profile.gems - 20,
+      hearts: 5,
+    });
+    setProfile(updated);
+  };
+
+  const handleChangeDailyGoal = async (goal: number) => {
+    const updated = await saveProfilePatch(profile, { dailyGoalXp: goal });
     setProfile(updated);
   };
 
@@ -293,7 +374,13 @@ export default function HomePage() {
       hearts={profile.hearts}
       gems={profile.gems}
       league={profile.league}
+      dailyGoalXp={profile.dailyGoalXp}
+      activeDates={profile.activeDates}
+      xpBoostActive={isXpBoostActive(profile)}
       onBuyStreakFreeze={handleBuyStreakFreeze}
+      onBuyXpBoost={handleBuyXpBoost}
+      onBuyFullHearts={handleBuyFullHearts}
+      onChangeDailyGoal={handleChangeDailyGoal}
       onRefillHeart={handleRefillHeart}
     />
   );
@@ -330,11 +417,18 @@ export default function HomePage() {
         accessories={profile.equippedAccessories}
         onClose={() => setRewardPopup(null)}
       />
+      <CertificateModal
+        data={certificate}
+        accessories={profile.equippedAccessories}
+        onClose={() => setCertificate(null)}
+      />
 
       {activeTab === "belajar" ? (
         activeLevel ? (
           <LessonViewer
             level={activeLevel}
+            isCompleted={progress[activeLevel.id]?.status === "completed"}
+            isLegendary={profile.legendaryLevels.includes(activeLevel.id)}
             accessories={profile.equippedAccessories}
             onBack={() => setActiveLevel(null)}
             onCompleteLevel={handleCompleteLevel}
@@ -362,6 +456,7 @@ export default function HomePage() {
 
             <LevelMap
               progress={progress}
+              legendaryLevels={profile.legendaryLevels}
               openedChests={openedChests}
               onSelectLevel={(lvl) => setActiveLevel(lvl)}
               onOpenChest={handleOpenChest}
@@ -378,8 +473,11 @@ export default function HomePage() {
       ) : activeTab === "latihan" ? (
         <PracticeArena
           accessories={profile.equippedAccessories}
+          mistakesIds={profile.mistakesIds}
           onEarnXp={(amt) => handleEarnReward(amt, 0)}
           onLoseHeart={handleLoseHeart}
+          onRecordMistake={handleRecordMistake}
+          onClearMistake={handleClearMistake}
         />
       ) : activeTab === "sholat" ? (
         <PrayerAdzanPanel />
@@ -532,6 +630,24 @@ export default function HomePage() {
                   className="btn-harfia cursor-pointer rounded-2xl bg-[#48B8A0] px-5 py-3 text-sm font-extrabold text-white shadow-[0_4px_0_#359681]"
                 >
                   Lanjut Belajar
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setCertificate({
+                      recipientName: profile.displayName,
+                      achievementTitle: `Pejuang Mengaji Harfia (${profile.xp} XP)`,
+                      dateText: new Date().toLocaleDateString("id-ID", {
+                        day: "numeric",
+                        month: "long",
+                        year: "numeric",
+                      }),
+                    })
+                  }
+                  className="btn-harfia cursor-pointer inline-flex items-center gap-2 rounded-2xl border-2 border-[#F5B041] bg-[#FEF5E4] px-5 py-3 text-sm font-extrabold text-[#B9770E]"
+                >
+                  <Award className="h-4 w-4" />
+                  Sertifikat Saya
                 </button>
                 <button
                   type="button"

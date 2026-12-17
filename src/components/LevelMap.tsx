@@ -10,12 +10,14 @@ import {
   BookOpenCheck,
   Compass,
   Sparkles,
+  Crown,
 } from "lucide-react";
 import { HARFIA_LEVELS, TREASURE_CHESTS, LevelUnit, TreasureChest } from "@/data/curriculum";
 import { LevelProgressItem } from "@/lib/harfia-store";
 
 interface LevelMapProps {
   progress: Record<number, LevelProgressItem>;
+  legendaryLevels?: number[];
   openedChests: string[];
   onSelectLevel: (level: LevelUnit) => void;
   onOpenChest: (chest: TreasureChest) => void;
@@ -36,6 +38,7 @@ const ZIGZAG_OFFSETS = [
 
 export function LevelMap({
   progress,
+  legendaryLevels = [],
   openedChests,
   onSelectLevel,
   onOpenChest,
@@ -130,6 +133,7 @@ export function LevelMap({
           {HARFIA_LEVELS.map((level, idx) => {
             const state = progress[level.id] ?? { status: "locked", stars: 0 };
             const isCompleted = state.status === "completed";
+            const isLegendary = legendaryLevels.includes(level.id);
             const isUnlocked = state.status === "unlocked";
             const isLocked = state.status === "locked";
             const offset = ZIGZAG_OFFSETS[idx % ZIGZAG_OFFSETS.length];
@@ -153,7 +157,9 @@ export function LevelMap({
                     }`}
                     aria-label={level.title}
                   >
-                    {isCompleted ? (
+                    {isLegendary ? (
+                      <Crown className="h-9 w-9 fill-white" />
+                    ) : isCompleted ? (
                       <Check className="h-9 w-9 stroke-[3]" />
                     ) : isUnlocked ? (
                       <Play className="h-8 w-8 fill-white ml-0.5" />

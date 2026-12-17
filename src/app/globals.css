@@ -29,6 +29,37 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
+/* Tema Baca Nyaman (Krem Hangat / Mushaf Sepia / Mode Malam) */
+html[data-theme="sepia"] body,
+html[data-theme="sepia"] .min-h-\[100dvh\] {
+  background-color: #F4ECD8 !important;
+}
+
+html[data-theme="night"] body,
+html[data-theme="night"] .min-h-\[100dvh\] {
+  background-color: #162421 !important;
+  color: #E7F3F0 !important;
+}
+
+html[data-theme="night"] .bg-white {
+  background-color: #1E302C !important;
+  color: #E7F3F0 !important;
+  border-color: #2D4742 !important;
+}
+
+html[data-theme="night"] .bg-\[\#FAF9F6\] {
+  background-color: #192926 !important;
+  color: #D7EAE5 !important;
+}
+
+html[data-theme="night"] .text-\[\#1F3A36\] {
+  color: #E7F3F0 !important;
+}
+
+html[data-theme="night"] .text-\[\#5E7671\] {
+  color: #A7C4BD !important;
+}
+
 .font-arabic {
   font-family: var(--font-amiri), "Traditional Arabic", "Scheherazade New", serif;
   line-height: 2.1;
